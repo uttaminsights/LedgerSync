@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.LEDGERSYNC_DB = ':memory:';
+const { parseCSV, findHeaderRow, detectMapping, parseAmount, buildTransactions } = await import('../csv.js');
+const { parseDate, detectDateOrder } = await import('../dates.js');
+const { scorePair, proposeMatches, similarity } = await import('../matcher.js');
+const { seedDemo } = await import('../seed.js');
+const { getSummary } = await import('../summary.js');
+
+test('parseAmount handles bank formats', () => {
+  assert.equal(parseAmount('1,23,456.78'), 12345678);
+  assert.equal(parseAmount('₹ 500'), 50000);
+  assert.equal(parseAmount('(250.50)'), -25050);
+  assert.equal(parseAmount('250 Dr'), -25000);
+  assert.equal(parseAmount('250.00 Cr'), 25000);
+  assert.equal(parseAmount('-1.234,50'), -123450);
+  assert.equal(parseAmount('1,234'), 123400);
+  assert.equal(parseAmount(''), null);
+  assert.equal(parseAmount('abc'), null);
+});
+
+test('parseDate understands common formats', () => {
+  assert.equal(parseDate('2026-11-03'), '2026-11-03');
+  assert.equal(parseDate('03/11/26', 'DMY'), '2026-11-03');
+  assert.equal(parseDate('11/03/2026', 'MDY'), '2026-11-03');
+  assert.equal(parseDate('03-Nov-2026'), '2026-11-03');
+  assert.equal(parseDate('Nov 3, 2026'), '2026-11-03');
+  assert.equal(parseDate('31/02/2026'), null);
+  assert.equal(detectDateOrder(['01/02/2026', '25/02/2026']), 'DMY');
+  assert.equal(detectDateOrder(['02/25/2026']), 'MDY');
+});
+
+test('CSV parser: quotes, preamble and debit/credit columns', () => {
+  const csv = 'My Bank\nStatement\nDate,Narration,Withdrawal Amt.,Deposit Amt.\n05/11/26,"Coffee, beans",1.50,\n06/11/26,"Salary ""Nov""",,"2,000.00"\n';
+  const rows = parseCSV(csv);
+  const h = findHeaderRow(rows);
+  assert.equal(h, 2);
+  const mapping = detectMapping(rows[h]);
+  assert.deepEqual([mapping.date, mapping.description, mapping.debit, mapping.credit, mapping.amount], [0, 1, 2, 3, null]);
+  const { transactions, skipped } = buildTransactions(rows.slice(h + 1), mapping);
+  assert.equal(skipped.length, 0);
+  assert.deepEqual(transactions.map((t) => [t.date, t.description, t.amount]), [
+    ['2026-11-05', 'Coffee, beans', -150],
+    ['2026-11-06', 'Salary "Nov"', 200000],
+  ]);
+});
+
+test('similarity sees through bank narration noise', () => {
+  assert.ok(similarity('NEFT CR-HDFC0001-NIMBUS LABS-INV1042', 'Invoice #1042 — Nimbus Labs') > 0.5);
+  assert.ok(similarity('ACH DR-PAYROLL-SALARY NOV', 'Salaries — November 2026') > 0.3);
+  assert.ok(similarity('UPI/123/SWIGGY/PAYMENT', 'AWS cloud hosting') < 0.1);
+});
+
+test('scorePair rejects impossible pairs and ranks good ones', () => {
+  const b = { id: 1, date: '2026-11-10', amount: -500000, description: 'NEFT DR-KITE LOGISTICS-99' };
+  assert.equal(scorePair(b, { id: 2, date: '2026-11-10', amount: 500000, description: 'Kite' }), null, 'opposite sign');
+  assert.equal(scorePair(b, { id: 3, date: '2026-11-30', amount: -500000, description: 'Kite' }), null, 'too far apart');
+  assert.equal(scorePair(b, { id: 4, date: '2026-11-10', amount: -600000, description: 'Kite' }), null, 'amount too different');
+  const good = scorePair(b, { id: 5, date: '2026-11-09', amount: -500000, description: 'Kite Logistics — vendor payment' });
+  assert.ok(good.score >= 0.8);
+  const fee = scorePair(b, { id: 6, date: '2026-11-09', amount: -510000, description: 'Kite Logistics — vendor payment' });
+  assert.ok(fee.score < 0.8 && fee.score <= 0.75, 'amount differences never auto-match');
+});
+
+test('look-alike payments are sent for review, not auto-matched', () => {
+  const bank = [{ id: 1, date: '2026-11-10', amount: -150000, description: 'UPI/1/CHAIPOINT/PAYMENT' }];
+  const ledger = [
+    { id: 10, date: '2026-11-10', amount: -150000, description: 'Chaipoint — office tea' },
+    { id: 11, date: '2026-11-10', amount: -150000, description: 'Chaipoint — office tea' },
+  ];
+  const [m] = proposeMatches(bank, ledger, new Set(), { dateWindow: 4, autoThreshold: 0.8 });
+  assert.equal(m.status, 'suggested');
+});
+
+test('rejected pairs are never proposed again', () => {
+  const bank = [{ id: 1, date: '2026-11-10', amount: -150000, description: 'Rent' }];
+  const ledger = [{ id: 10, date: '2026-11-10', amount: -150000, description: 'Rent' }];
+  assert.equal(proposeMatches(bank, ledger, new Set(['1:10']), { dateWindow: 4, autoThreshold: 0.8 }).length, 0);
+});
+
+test('demo seed reconciles most lines and leaves realistic exceptions', () => {
+  const r = seedDemo();
+  const s = getSummary(null);
+  assert.ok(r.transactions > 300);
+  assert.ok(s.matchRate > 0.75 && s.matchRate < 0.98, `match rate ${s.matchRate}`);
+  assert.ok(s.counts.suggested > 0 && s.counts.unmatchedBank > 0 && s.counts.unmatchedLedger > 0);
+  assert.equal(s.balanceTrend.length, 90);
+  assert.equal(s.cashflow.length, 12);
+});

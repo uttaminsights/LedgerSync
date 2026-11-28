@@ -1,0 +1,174 @@
+import { db, tx, getSettings, logActivity } from './db.js';
+import { addDays, daysBetween } from './dates.js';
+
+// Words that appear in almost every bank narration and carry no identity.
+const STOP = new Set([
+  'the', 'and', 'for', 'to', 'of', 'in', 'on', 'at', 'by', 'from', 'via', 'with',
+  'ltd', 'pvt', 'private', 'limited', 'inc', 'llp', 'co', 'corp', 'company',
+  'payment', 'paid', 'pay', 'transfer', 'trf', 'txn', 'neft', 'imps', 'rtgs', 'upi', 'ach', 'ecs', 'nach',
+  'cr', 'dr', 'ref', 'no', 'bill', 'pos', 'debit', 'credit', 'online', 'bank', 'mb', 'ib',
+]);
+
+/** Tokenise a narration: lower-case, split letter/digit runs, drop noise, light stemming. */
+export function tokenize(text) {
+  const out = new Set();
+  const cleaned = String(text ?? '')
+    .toLowerCase()
+    .replace(/([a-z])(\d)/g, '$1 $2')
+    .replace(/(\d)([a-z])/g, '$1 $2')
+    .replace(/[^a-z0-9]+/g, ' ');
+  for (const t of cleaned.split(' ')) {
+    if (t.length < 2 || STOP.has(t)) continue;
+    if (/^\d+$/.test(t)) { if (t.length >= 3) out.add(t.replace(/^0+/, '') || '0'); continue; }
+    out.add(t.length > 5 ? t.slice(0, 5) : t);
+  }
+  return out;
+}
+
+function tokensMatch(a, b) {
+  if (a === b) return true;
+  if (/^\d/.test(a) || /^\d/.test(b)) return false; // numbers must match exactly
+  return Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a));
+}
+
+/** 0..1 similarity between two token sets (blend of overlap coefficient and Jaccard). */
+export function tokenSimilarity(A, B) {
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const a of A) for (const b of B) if (tokensMatch(a, b)) { inter++; break; }
+  inter = Math.min(inter, A.size, B.size);
+  const overlap = inter / Math.min(A.size, B.size);
+  const jaccard = inter / (A.size + B.size - inter);
+  return 0.6 * overlap + 0.4 * jaccard;
+}
+
+export const similarity = (a, b) => tokenSimilarity(tokenize(a), tokenize(b));
+
+const toks = (t) => (t._tok ??= tokenize(`${t.description} ${t.reference ?? ''}`));
+const normRef = (r) => String(r ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+
+/**
+ * Score how likely a bank line and a book entry are the same real-world transaction.
+ * Returns null when they cannot be the same (different direction, too far apart, amounts too different).
+ */
+export function scorePair(bank, ledger, { dateWindow = 4 } = {}) {
+  if (Math.sign(bank.amount) !== Math.sign(ledger.amount)) return null;
+  const dayDiff = Math.abs(daysBetween(bank.date, ledger.date));
+  if (dayDiff > dateWindow) return null;
+
+  const amtDiff = bank.amount - ledger.amount;
+  const relDiff = Math.abs(amtDiff) / Math.max(Math.abs(bank.amount), Math.abs(ledger.amount));
+  if (relDiff > 0.03) return null;
+
+  const sim = tokenSimilarity(toks(bank), toks(ledger));
+  const refMatch = !!bank.reference && !!ledger.reference && normRef(bank.reference) === normRef(ledger.reference);
+  const dateScore = 1 - dayDiff / (dateWindow + 1);
+
+  let score;
+  if (amtDiff === 0) score = 0.55 + 0.2 * dateScore + 0.25 * sim;
+  else score = 0.25 + 0.15 * dateScore + 0.35 * sim - relDiff * 3;
+  if (refMatch) score += 0.2;
+  score = Math.max(0, Math.min(amtDiff === 0 ? 1 : 0.75, score)); // amount differences always need a human
+
+  const reasons = [];
+  reasons.push(amtDiff === 0 ? 'Exact amount' : `Amount differs by ${(relDiff * 100).toFixed(1)}%`);
+  reasons.push(dayDiff === 0 ? 'Same day' : `${dayDiff} day${dayDiff > 1 ? 's' : ''} apart`);
+  if (refMatch) reasons.push('Reference matches');
+  if (sim >= 0.5) reasons.push('Description matches');
+  else if (sim >= 0.2) reasons.push('Description partly matches');
+
+  return { score: Math.round(score * 1000) / 1000, dayDiff, amtDiff, sim, reasons };
+}
+
+const SUGGEST_THRESHOLD = 0.45;
+const AMBIGUITY_GAP = 0.05;
+
+/** Find candidate pairs for one account and pick the best one-to-one assignment. */
+export function proposeMatches(bankTxns, ledgerTxns, rejected, opts) {
+  const byDate = new Map();
+  for (const l of ledgerTxns) {
+    if (!byDate.has(l.date)) byDate.set(l.date, []);
+    byDate.get(l.date).push(l);
+  }
+
+  const pairs = [];
+  for (const b of bankTxns) {
+    for (let d = -opts.dateWindow; d <= opts.dateWindow; d++) {
+      for (const l of byDate.get(addDays(b.date, d)) ?? []) {
+        if (rejected.has(`${b.id}:${l.id}`)) continue;
+        const s = scorePair(b, l, opts);
+        if (s && s.score >= SUGGEST_THRESHOLD) pairs.push({ bank: b, ledger: l, ...s });
+      }
+    }
+  }
+
+  // A pair is ambiguous when either side has a near-equal alternative (e.g. two identical rent payments).
+  const best = (key) => {
+    const m = new Map();
+    for (const p of pairs) {
+      const id = p[key].id;
+      const list = m.get(id) ?? [];
+      list.push(p.score);
+      m.set(id, list);
+    }
+    return m;
+  };
+  const bankScores = best('bank'), ledgerScores = best('ledger');
+  // true when some *other* candidate (skip one copy of our own score) is within the gap
+  const hasRival = (list, score) => {
+    let skippedSelf = false;
+    return list.some((s) => {
+      if (!skippedSelf && s === score) { skippedSelf = true; return false; }
+      return Math.abs(s - score) < AMBIGUITY_GAP;
+    });
+  };
+  const isAmbiguous = (p) => hasRival(bankScores.get(p.bank.id), p.score) || hasRival(ledgerScores.get(p.ledger.id), p.score);
+
+  pairs.sort((a, b) => b.score - a.score || a.dayDiff - b.dayDiff);
+  const usedB = new Set(), usedL = new Set();
+  const chosen = [];
+  for (const p of pairs) {
+    if (usedB.has(p.bank.id) || usedL.has(p.ledger.id)) continue;
+    usedB.add(p.bank.id); usedL.add(p.ledger.id);
+    const ambiguous = isAmbiguous(p);
+    const status = p.amtDiff === 0 && !ambiguous && p.score >= opts.autoThreshold ? 'auto' : 'suggested';
+    if (ambiguous) p.reasons.push('Similar candidates exist');
+    chosen.push({ ...p, status });
+  }
+  return chosen;
+}
+
+/** Run the matcher over every unmatched transaction (optionally for one account). */
+export function runMatching(accountId = null, { quiet = false } = {}) {
+  const settings = getSettings();
+  const opts = { dateWindow: Number(settings.dateWindow) || 4, autoThreshold: Number(settings.autoThreshold) || 0.8 };
+  const accountIds = accountId
+    ? [Number(accountId)]
+    : db.prepare('SELECT id FROM accounts').all().map((r) => r.id);
+
+  const unmatched = db.prepare(`
+    SELECT t.* FROM transactions t
+    WHERE t.account_id = ? AND t.source = ?
+      AND NOT EXISTS (SELECT 1 FROM matches m WHERE m.bank_id = t.id OR m.ledger_id = t.id)`);
+  const rejectedStmt = db.prepare(`
+    SELECT r.bank_id, r.ledger_id FROM rejected_pairs r JOIN transactions t ON t.id = r.bank_id WHERE t.account_id = ?`);
+  const insert = db.prepare('INSERT INTO matches (account_id, bank_id, ledger_id, score, status, reasons) VALUES (?, ?, ?, ?, ?, ?)');
+
+  let auto = 0, suggested = 0;
+  tx(() => {
+    for (const id of accountIds) {
+      const bank = unmatched.all(id, 'bank');
+      const ledger = unmatched.all(id, 'ledger');
+      if (!bank.length || !ledger.length) continue;
+      const rejected = new Set(rejectedStmt.all(id).map((r) => `${r.bank_id}:${r.ledger_id}`));
+      for (const p of proposeMatches(bank, ledger, rejected, opts)) {
+        insert.run(id, p.bank.id, p.ledger.id, p.score, p.status, JSON.stringify(p.reasons));
+        p.status === 'auto' ? auto++ : suggested++;
+      }
+    }
+    if (!quiet && (auto || suggested)) {
+      logActivity('match', `Auto-matcher paired ${auto} transaction${auto === 1 ? '' : 's'} and suggested ${suggested} for review`, accountId ? Number(accountId) : null);
+    }
+  });
+  return { auto, suggested };
+}
