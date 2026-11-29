@@ -61,8 +61,6 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
 - **Export** — download a reconciliation report CSV (dashboard → download icon).
 - Dark & light themes, responsive down to phone width.
 
-📘 **ગુજરાતી માર્ગદર્શિકા:** [docs/ledgersync-gujarati.html](docs/ledgersync-gujarati.html) — a visual walkthrough of the project in Gujarati.
-
 ## How matching works
 
 ```
