@@ -97,14 +97,13 @@ const TXN_SELECT = `
     LEFT JOIN matches ml ON ml.ledger_id = t.id
   ) x`;
 
-api.get('/transactions', (req, res) => {
-  const { source, status, q, from, to } = req.query;
-  const accountId = optId(req.query.accountId);
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const pageSize = Math.min(200, Math.max(5, Number(req.query.pageSize) || 25));
+// Shared by the list and the CSV export so both always see the same rows.
+function txnQuery(query) {
+  const { source, status, q, from, to } = query;
+  const accountId = optId(query.accountId);
   const sortCols = { date: 'date', amount: 'amount', description: 'description' };
-  const sort = sortCols[req.query.sort] ?? 'date';
-  const dir = req.query.dir === 'asc' ? 'ASC' : 'DESC';
+  const sort = sortCols[query.sort] ?? 'date';
+  const dir = query.dir === 'asc' ? 'ASC' : 'DESC';
 
   const cond = [], params = [];
   if (accountId) { cond.push('account_id = ?'); params.push(accountId); }
@@ -120,11 +119,37 @@ api.get('/transactions', (req, res) => {
   if (from) { cond.push('date >= ?'); params.push(from); }
   if (to) { cond.push('date <= ?'); params.push(to); }
   const whereSql = cond.length ? `WHERE ${cond.join(' AND ')}` : '';
+  return { whereSql, params, orderSql: `ORDER BY ${sort} ${dir}, id DESC` };
+}
+
+const csvCell = (v) => (v === null || v === undefined ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+const STATUS_LABEL = { auto: 'matched (auto)', confirmed: 'matched (confirmed)', manual: 'matched (manual)', suggested: 'needs review' };
+
+api.get('/transactions', (req, res) => {
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const pageSize = Math.min(200, Math.max(5, Number(req.query.pageSize) || 25));
+  const { whereSql, params, orderSql } = txnQuery(req.query);
 
   const total = db.prepare(`SELECT COUNT(*) c, COALESCE(SUM(amount),0) s FROM (${TXN_SELECT} ${whereSql})`).get(...params);
-  const rows = db.prepare(`${TXN_SELECT} ${whereSql} ORDER BY ${sort} ${dir}, id DESC LIMIT ? OFFSET ?`)
+  const rows = db.prepare(`${TXN_SELECT} ${whereSql} ${orderSql} LIMIT ? OFFSET ?`)
     .all(...params, pageSize, (page - 1) * pageSize);
   res.json({ rows, total: total.c, sum: total.s, page, pageSize });
+});
+
+// Same filters and sort as the list, but every matching row (no paging), as CSV.
+api.get('/transactions/export', (req, res) => {
+  const { whereSql, params, orderSql } = txnQuery(req.query);
+  const lines = [['Date', 'Account', 'Source', 'Description', 'Reference', 'Category', 'Amount', 'Status', 'Confidence']];
+  for (const t of db.prepare(`${TXN_SELECT} ${whereSql} ${orderSql}`).all(...params)) {
+    lines.push([
+      t.date, t.account_name, t.source === 'bank' ? 'bank' : 'books', t.description, t.reference, t.category,
+      (t.amount / 100).toFixed(2), STATUS_LABEL[t.match_status] ?? 'unmatched',
+      t.match_score == null ? '' : Math.round(t.match_score * 100) + '%',
+    ]);
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="ledgersync-transactions-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.send(lines.map((l) => l.map(csvCell).join(',')).join('\n'));
 });
 
 function insertTxn({ accountId, source, date, description, amount, category = null, reference = null }) {

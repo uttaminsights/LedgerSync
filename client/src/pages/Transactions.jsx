@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2, Inbox } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2, Inbox, Download } from 'lucide-react';
 import { api } from '../api.js';
 import { money, longDate, plural } from '../format.js';
 import { useApp, useLoad, useToast, StatusPill, SourceTag, Amount, AccountChip, Modal, Empty, Skeleton } from '../components/ui.jsx';
@@ -123,6 +123,12 @@ export default function Transactions() {
         </div>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
           {data && <span className="muted" style={{ fontSize: 13 }}>{plural(data.total, 'result')} · net <b className="num" style={{ color: 'var(--text)' }}>{money(data.sum, { sign: true })}</b></span>}
+          {data?.total > 0 && (
+            <a className="btn btn-icon" title="Download these results (CSV)" aria-label="Download CSV"
+              href={api.transactionsExportUrl({ accountId: accountId || null, source, status, q: dq, sort: sort.col, dir: sort.dir })}>
+              <Download size={16} />
+            </a>
+          )}
           <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} />Add</button>
         </div>
       </div>

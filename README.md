@@ -55,7 +55,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
   - Rejected suggestions are remembered and never proposed again.
 - **Reconcile workspace** — confirm/reject suggestions (or bulk-confirm), match anything by hand side-by-side,
   one-click *Add to books* for bank fees or interest, unmatch reconciled pairs.
-- **Transactions** — searchable, sortable, filterable table of everything, plus manual entries.
+- **Transactions** — searchable, sortable, filterable table of everything, plus manual entries. The download
+  button exports exactly the rows you're looking at (all pages, same filters and sort) as CSV.
 - **Accounts & settings** — per-account balances and progress, date tolerance and auto-accept threshold, currency.
 - **Export** — download a reconciliation report CSV (dashboard → download icon).
 - Dark & light themes, responsive down to phone width.
