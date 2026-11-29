@@ -45,4 +45,5 @@ export const api = {
   resetDemo: () => request('POST', '/demo/reset'),
   clearAll: () => request('POST', '/demo/clear'),
   exportUrl: (accountId) => `/api/export${qs({ accountId })}`,
+  transactionsExportUrl: (params) => `/api/transactions/export${qs(params)}`,
 };
