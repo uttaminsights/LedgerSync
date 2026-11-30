@@ -47,6 +47,17 @@ export const similarity = (a, b) => tokenSimilarity(tokenize(a), tokenize(b));
 const toks = (t) => (t._tok ??= tokenize(`${t.description} ${t.reference ?? ''}`));
 const normRef = (r) => String(r ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 
+// "INV1042", "Invoice #1042", "Bill No. 77", "PO-5531", "order #88213" → the number after the keyword.
+const DOC_NO = /(?:^|[^a-z])(?:inv|invoice|bill|po|order|ord|receipt|rcpt)\s*(?:no\.?|number|num)?\s*[-#:./]?\s*0*(\d{2,})/gi;
+
+/** Invoice / bill / PO numbers mentioned in a transaction's description or reference. */
+export function docNumbers(t) {
+  if (t._doc) return t._doc;
+  const out = new Set();
+  for (const m of `${t.description ?? ''} ${t.reference ?? ''}`.matchAll(DOC_NO)) out.add(m[1]);
+  return (t._doc = out);
+}
+
 /**
  * Score how likely a bank line and a book entry are the same real-world transaction.
  * Returns null when they cannot be the same (different direction, too far apart, amounts too different).
@@ -68,12 +79,20 @@ export function scorePair(bank, ledger, { dateWindow = 4 } = {}) {
   if (amtDiff === 0) score = 0.55 + 0.2 * dateScore + 0.25 * sim;
   else score = 0.25 + 0.15 * dateScore + 0.35 * sim - relDiff * 3;
   if (refMatch) score += 0.2;
-  score = Math.max(0, Math.min(amtDiff === 0 ? 1 : 0.75, score)); // amount differences always need a human
+
+  // Both sides name an invoice/bill number and they disagree → probably a different invoice for the same amount.
+  const bankDocs = docNumbers(bank), ledgerDocs = docNumbers(ledger);
+  const docMismatch = bankDocs.size > 0 && ledgerDocs.size > 0 && ![...bankDocs].some((n) => ledgerDocs.has(n));
+  if (docMismatch) score -= 0.3;
+
+  const cap = docMismatch ? 0.6 : amtDiff === 0 ? 1 : 0.75; // amount or invoice differences always need a human
+  score = Math.max(0, Math.min(cap, score));
 
   const reasons = [];
   reasons.push(amtDiff === 0 ? 'Exact amount' : `Amount differs by ${(relDiff * 100).toFixed(1)}%`);
   reasons.push(dayDiff === 0 ? 'Same day' : `${dayDiff} day${dayDiff > 1 ? 's' : ''} apart`);
   if (refMatch) reasons.push('Reference matches');
+  if (docMismatch) reasons.push(`Invoice number differs (${[...bankDocs][0]} vs ${[...ledgerDocs][0]})`);
   if (sim >= 0.5) reasons.push('Description matches');
   else if (sim >= 0.2) reasons.push('Description partly matches');
 

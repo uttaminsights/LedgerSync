@@ -50,7 +50,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
   like NEFT/UPI/IMPS stripped, invoice numbers compared exactly) and reference numbers, then picks the best
   one-to-one assignment.
   - High-confidence pairs are reconciled automatically.
-  - Look-alike payments, timing gaps and **amount differences** (e.g. gateway fees) go to a review queue with
+  - Look-alike payments, timing gaps, **amount differences** (e.g. gateway fees) and **different invoice
+    numbers** (INV1102 in the bank vs Invoice #1103 in the books) go to a review queue with
     the reasons spelled out.
   - Rejected suggestions are remembered and never proposed again.
 - **Reconcile workspace** — confirm/reject suggestions (or bulk-confirm), match anything by hand side-by-side,
@@ -66,6 +67,7 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
 ```
 score (exact amount)   = 0.55 + 0.20 × date closeness + 0.25 × description similarity (+0.20 if references match)
 score (amount differs) = capped at 0.75, so it always needs review; pairs > 3% apart are never proposed
+invoice no. mismatch   = −0.30 and capped at 0.60 when both sides name an invoice/bill/PO number and none agree
 ```
 
 `score ≥ auto-accept threshold` (default 80%) and no near-equal rival → **auto-matched**.
