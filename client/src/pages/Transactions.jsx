@@ -78,7 +78,7 @@ function AddModal({ onClose }) {
         <div className="field">
           <label htmlFor="a-amt">Amount</label>
           <div style={{ display: 'flex', gap: 8 }}>
-            <select className="select" value={f.direction} onChange={set('direction')} aria-label="Direction" style={{ width: 112 }}>
+            <select className="select" value={f.direction} onChange={set('direction')} aria-label="Direction" style={{ width: 128, flexShrink: 0 }}>
               <option value="out">Money out</option>
               <option value="in">Money in</option>
             </select>
