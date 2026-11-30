@@ -11,11 +11,25 @@ function useDebounced(value, ms = 250) {
   return v;
 }
 
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Quick date ranges. The Indian financial year runs April → March. */
+export function datePreset(key, now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth();
+  switch (key) {
+    case 'this-month': return [isoDay(new Date(y, m, 1)), isoDay(new Date(y, m + 1, 0))];
+    case 'last-month': return [isoDay(new Date(y, m - 1, 1)), isoDay(new Date(y, m, 0))];
+    case 'last-30': return [isoDay(new Date(y, m, now.getDate() - 29)), isoDay(now)];
+    case 'this-fy': { const fy = m >= 3 ? y : y - 1; return [isoDay(new Date(fy, 3, 1)), isoDay(new Date(fy + 1, 2, 31))]; }
+    default: return ['', ''];
+  }
+}
+const PRESETS = [['', 'Any time'], ['this-month', 'This month'], ['last-month', 'Last month'], ['last-30', 'Last 30 days'], ['this-fy', 'This financial year']];
+
 function AddModal({ onClose }) {
   const { accounts, accountId, refresh } = useApp();
   const toast = useToast();
-  const today = new Date();
-  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const iso = isoDay(new Date());
   const [f, setF] = useState({ accountId: accountId || accounts[0]?.id || '', source: 'ledger', date: iso, description: '', reference: '', amount: '', direction: 'out', category: '' });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -123,6 +137,12 @@ export default function Transactions() {
           <option value="matched">Matched</option>
           <option value="suggested">Needs review</option>
           <option value="unmatched">Unmatched</option>
+        </select>
+        <select className="select" aria-label="Date preset" style={{ width: 'auto' }}
+          value={PRESETS.find(([k]) => k && datePreset(k).join() === `${from},${to}`)?.[0] ?? (from || to ? 'custom' : '')}
+          onChange={(e) => { const [f, t] = datePreset(e.target.value); setFrom(f); setTo(t); }}>
+          {PRESETS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          {(from || to) && !PRESETS.some(([k]) => k && datePreset(k).join() === `${from},${to}`) && <option value="custom" disabled>Custom range</option>}
         </select>
         <div className="date-range" title="Date range">
           <Calendar size={15} />
