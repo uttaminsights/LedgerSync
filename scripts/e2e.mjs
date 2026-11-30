@@ -43,5 +43,17 @@ const added = await call('POST', '/transactions', { accountId: acc.id, source: '
 const refPair = (await call('GET', `/reconcile?accountId=${acc.id}`)).matched.find((p) => p.ledger.id === added.id);
 console.log('reference pair', refPair?.status, refPair?.reasons);
 if (!refPair?.reasons.includes('Reference matches')) throw new Error('hand-added reference was not used for matching');
+// reject a weak suggestion, then undo the rejection — it should come back to the review queue
+await call('POST', '/transactions', { accountId: acc.id, source: 'bank', date: today, description: 'UPI/77/CHAIPOINT', amount: -150 });
+const tea = await call('POST', '/transactions', { accountId: acc.id, source: 'ledger', date: today, description: 'Office tea', amount: -150 });
+const findTea = async () => (await call('GET', `/reconcile?accountId=${acc.id}`)).suggestions.find((p) => p.ledger.id === tea.id);
+const teaPair = await findTea();
+if (!teaPair) throw new Error('expected the tea pair to be suggested');
+await call('DELETE', `/matches/${teaPair.id}`);
+const rejected = await call('GET', `/rejected?accountId=${acc.id}`);
+console.log('rejected', rejected.map((r) => `${r.bank.description} ⇄ ${r.ledger.description}`));
+if (await findTea()) throw new Error('rejected pair came back on its own');
+console.log('restore', await call('DELETE', `/rejected/${teaPair.bank.id}/${tea.id}`));
+if (!(await findTea())) throw new Error('restored pair was not suggested again');
 await call('DELETE', `/accounts/${acc.id}`);
 console.log('404 check', await call('GET', '/accounts/99999/nope').catch((e) => e.message));

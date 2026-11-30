@@ -40,6 +40,8 @@ export const api = {
   confirm: (id) => request('POST', `/matches/${id}/confirm`),
   confirmAll: (accountId, minScore) => request('POST', '/matches/confirm-all', { accountId, minScore }),
   unmatch: (id) => request('DELETE', `/matches/${id}`),
+  rejected: (accountId) => request('GET', `/rejected${qs({ accountId })}`),
+  restoreRejected: (bankId, ledgerId) => request('DELETE', `/rejected/${bankId}/${ledgerId}`),
 
   activity: () => request('GET', '/activity'),
   resetDemo: () => request('POST', '/demo/reset'),

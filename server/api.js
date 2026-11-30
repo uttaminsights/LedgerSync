@@ -355,6 +355,35 @@ api.delete('/matches/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+/** Suggestions the user said "not a match" to — kept so they can be undone. */
+api.get('/rejected', (req, res) => {
+  const accountId = optId(req.query.accountId);
+  const rows = db.prepare(`
+    SELECT b.account_id, a.name account_name, a.color account_color,
+      b.id b_id, b.date b_date, b.description b_description, b.amount b_amount,
+      l.id l_id, l.date l_date, l.description l_description, l.amount l_amount, l.category l_category
+    FROM rejected_pairs r
+    JOIN transactions b ON b.id = r.bank_id
+    JOIN transactions l ON l.id = r.ledger_id
+    JOIN accounts a ON a.id = b.account_id
+    ${accountId ? 'WHERE b.account_id = ?' : ''}
+    ORDER BY b.date DESC`).all(...(accountId ? [accountId] : []));
+  res.json(rows.map((r) => ({
+    accountId: r.account_id, account: { name: r.account_name, color: r.account_color },
+    bank: { id: r.b_id, date: r.b_date, description: r.b_description, amount: r.b_amount },
+    ledger: { id: r.l_id, date: r.l_date, description: r.l_description, amount: r.l_amount, category: r.l_category },
+  })));
+});
+
+/** Undo a rejection: forget it and let the matcher consider the pair again. */
+api.delete('/rejected/:bankId/:ledgerId', (req, res) => {
+  const b = getTxn(req.params.bankId);
+  const r = db.prepare('DELETE FROM rejected_pairs WHERE bank_id = ? AND ledger_id = ?').run(b.id, Number(req.params.ledgerId));
+  if (!r.changes) throw notFound('That pair was not rejected');
+  logActivity('restore', 'Restored a rejected suggestion', b.account_id);
+  res.json({ ok: true, matching: runMatching(b.account_id, { quiet: true }) });
+});
+
 // ---------------------------------------------------------------- export & activity & demo
 api.get('/export', (req, res) => {
   const accountId = optId(req.query.accountId);

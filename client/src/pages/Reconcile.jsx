@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check, X, ArrowLeftRight, Search, CheckCheck, Link2, Link2Off, PlusCircle, Trash2, PartyPopper, Landmark, BookOpen, Calendar,
+  Check, X, Undo2, Ban, ArrowLeftRight, Search, CheckCheck, Link2, Link2Off, PlusCircle, Trash2, PartyPopper, Landmark, BookOpen, Calendar,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { money, shortDate, longDate, plural } from '../format.js';
@@ -11,7 +11,7 @@ import { CATEGORIES } from '../constants.js';
 
 const matchText = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q));
 
-function PairRow({ p, onConfirm, onReject, onUnmatch, showAccount, focused, keyAction, handled }) {
+function PairRow({ p, onConfirm, onReject, onUnmatch, onRestore, showAccount, focused, keyAction, handled }) {
   const [leaving, setLeaving] = useState(false);
   const ref = useRef(null);
   const act = (fn) => { setLeaving(true); setTimeout(fn, 220); };
@@ -32,7 +32,7 @@ function PairRow({ p, onConfirm, onReject, onUnmatch, showAccount, focused, keyA
         <div className="m"><Calendar size={12} />{longDate(p.bank.date)}<span style={{ marginLeft: 'auto' }}><Amount value={p.bank.amount} /></span></div>
       </div>
       <div className="pair-mid">
-        {p.status === 'suggested' ? <ConfidenceBar score={p.score} /> : <StatusPill status={p.status} />}
+        {p.status === 'suggested' ? <ConfidenceBar score={p.score} /> : p.status === 'rejected' ? <span className="pill"><Ban size={12} />Rejected</span> : <StatusPill status={p.status} />}
         <ArrowLeftRight size={16} className="faint" />
       </div>
       <div className="pair-side">
@@ -43,6 +43,7 @@ function PairRow({ p, onConfirm, onReject, onUnmatch, showAccount, focused, keyA
       <div className="pair-actions">
         {onConfirm && <button className="btn btn-good btn-sm" onClick={() => act(onConfirm)} title="Confirm match"><Check size={15} />Confirm</button>}
         {onReject && <button className="btn btn-bad btn-sm btn-icon" onClick={() => act(onReject)} title="Not a match" aria-label="Reject"><X size={16} /></button>}
+        {onRestore && <button className="btn btn-ghost btn-sm" onClick={() => act(onRestore)} title="Let the matcher suggest this pair again"><Undo2 size={14} />Undo</button>}
         {onUnmatch && <button className="btn btn-ghost btn-sm" onClick={() => act(onUnmatch)} title="Unmatch"><Link2Off size={14} />Unmatch</button>}
       </div>
       {(p.status === 'suggested' || diff !== 0) && (
@@ -114,6 +115,7 @@ export default function Reconcile() {
   const { accountId, refresh, route, navigate } = useApp();
   const toast = useToast();
   const { data, loading, reload } = useLoad(() => api.reconcile(accountId || null), [accountId]);
+  const rejected = useLoad(() => api.rejected(accountId || null), [accountId]).data ?? [];
   const tab = route.params.tab || 'suggestions';
   const setTab = (t) => navigate('reconcile', { tab: t });
   const [q, setQ] = useState('');
@@ -179,6 +181,7 @@ export default function Reconcile() {
     ['suggestions', 'Needs review', data.suggestions.length],
     ['unmatched', 'Unmatched', data.unmatchedBank.length + data.unmatchedLedger.length],
     ['matched', 'Matched', data.matchedTotal],
+    ['rejected', 'Rejected', rejected.length],
   ];
 
   return (
@@ -312,6 +315,31 @@ export default function Reconcile() {
             <div className="pairs">
               {lists.matched.slice(0, 150).map((p) => (
                 <PairRow key={p.id} p={p} showAccount={showAccount} onUnmatch={wrap(() => api.unmatch(p.id), 'Unmatched — both items are back in the queue')} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------ rejected */}
+      {tab === 'rejected' && (
+        <div className="card">
+          <div className="card-head">
+            <div>
+              <h3 className="card-title">Rejected suggestions</h3>
+              <div className="card-sub">Pairs you marked “not a match”. The matcher never proposes these again — undo one if it was a mistake and it goes back to the review queue.</div>
+            </div>
+          </div>
+          {rejected.length === 0 ? <Empty icon={Ban} title="Nothing rejected" tone="neutral">Suggestions you reject with ✕ (or X) show up here.</Empty> : (
+            <div className="pairs">
+              {rejected.filter((r) => matchText(needle, r.bank.description, r.ledger.description, money(r.bank.amount))).map((r) => (
+                <PairRow key={`${r.bank.id}:${r.ledger.id}`} p={{ ...r, status: 'rejected', reasons: [] }} showAccount={showAccount}
+                  onRestore={async () => {
+                    try {
+                      const { matching } = await api.restoreRejected(r.bank.id, r.ledger.id);
+                      after(matching.auto || matching.suggested ? 'Restored — it’s back in the review queue' : 'Restored — both items are back in Unmatched', 'good');
+                    } catch (e) { toast(e.message, 'bad'); reload(); }
+                  }} />
               ))}
             </div>
           )}
