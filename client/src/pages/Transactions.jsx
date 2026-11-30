@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2, Inbox, Download } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2, Inbox, Download, Calendar, X } from 'lucide-react';
 import { api } from '../api.js';
 import { money, longDate, plural } from '../format.js';
 import { useApp, useLoad, useToast, StatusPill, SourceTag, Amount, AccountChip, Modal, Empty, Skeleton } from '../components/ui.jsx';
@@ -11,11 +11,25 @@ function useDebounced(value, ms = 250) {
   return v;
 }
 
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Quick date ranges. The Indian financial year runs April → March. */
+export function datePreset(key, now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth();
+  switch (key) {
+    case 'this-month': return [isoDay(new Date(y, m, 1)), isoDay(new Date(y, m + 1, 0))];
+    case 'last-month': return [isoDay(new Date(y, m - 1, 1)), isoDay(new Date(y, m, 0))];
+    case 'last-30': return [isoDay(new Date(y, m, now.getDate() - 29)), isoDay(now)];
+    case 'this-fy': { const fy = m >= 3 ? y : y - 1; return [isoDay(new Date(fy, 3, 1)), isoDay(new Date(fy + 1, 2, 31))]; }
+    default: return ['', ''];
+  }
+}
+const PRESETS = [['', 'Any time'], ['this-month', 'This month'], ['last-month', 'Last month'], ['last-30', 'Last 30 days'], ['this-fy', 'This financial year']];
+
 function AddModal({ onClose }) {
   const { accounts, accountId, refresh } = useApp();
   const toast = useToast();
-  const today = new Date();
-  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const iso = isoDay(new Date());
   const [f, setF] = useState({ accountId: accountId || accounts[0]?.id || '', source: 'ledger', date: iso, description: '', reference: '', amount: '', direction: 'out', category: '' });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -87,16 +101,18 @@ export default function Transactions() {
   const [source, setSource] = useState('');
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState({ col: 'date', dir: 'desc' });
   const [adding, setAdding] = useState(false);
   const dq = useDebounced(q);
 
-  useEffect(() => setPage(1), [accountId, source, status, dq]);
+  useEffect(() => setPage(1), [accountId, source, status, dq, from, to]);
 
   const { data, loading } = useLoad(
-    () => api.transactions({ accountId: accountId || null, source, status, q: dq, page, sort: sort.col, dir: sort.dir, pageSize: 25 }),
-    [accountId, source, status, dq, page, sort.col, sort.dir],
+    () => api.transactions({ accountId: accountId || null, source, status, q: dq, from, to, page, sort: sort.col, dir: sort.dir, pageSize: 25 }),
+    [accountId, source, status, dq, from, to, page, sort.col, sort.dir],
   );
 
   const toggleSort = (col) => setSort((s) => ({ col, dir: s.col === col && s.dir === 'desc' ? 'asc' : 'desc' }));
@@ -122,6 +138,19 @@ export default function Transactions() {
           <option value="suggested">Needs review</option>
           <option value="unmatched">Unmatched</option>
         </select>
+        <select className="select" aria-label="Date preset" style={{ width: 'auto' }}
+          value={PRESETS.find(([k]) => k && datePreset(k).join() === `${from},${to}`)?.[0] ?? (from || to ? 'custom' : '')}
+          onChange={(e) => { const [f, t] = datePreset(e.target.value); setFrom(f); setTo(t); }}>
+          {PRESETS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          {(from || to) && !PRESETS.some(([k]) => k && datePreset(k).join() === `${from},${to}`) && <option value="custom" disabled>Custom range</option>}
+        </select>
+        <div className="date-range" title="Date range">
+          <Calendar size={15} />
+          <input type="date" className="input" aria-label="From date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+          <span className="faint">–</span>
+          <input type="date" className="input" aria-label="To date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          {(from || to) && <button className="btn btn-ghost btn-sm btn-icon" onClick={() => { setFrom(''); setTo(''); }} title="Clear dates" aria-label="Clear dates"><X size={14} /></button>}
+        </div>
         <div className="search">
           <Search size={15} />
           <input className="input" placeholder="Search description, amount, category…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -130,7 +159,7 @@ export default function Transactions() {
           {data && <span className="muted" style={{ fontSize: 13 }}>{plural(data.total, 'result')} · net <b className="num" style={{ color: 'var(--text)' }}>{money(data.sum, { sign: true })}</b></span>}
           {data?.total > 0 && (
             <a className="btn btn-icon" title="Download these results (CSV)" aria-label="Download CSV"
-              href={api.transactionsExportUrl({ accountId: accountId || null, source, status, q: dq, sort: sort.col, dir: sort.dir })}>
+              href={api.transactionsExportUrl({ accountId: accountId || null, source, status, q: dq, from, to, sort: sort.col, dir: sort.dir })}>
               <Download size={16} />
             </a>
           )}
