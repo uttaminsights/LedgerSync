@@ -54,7 +54,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
     numbers** (INV1102 in the bank vs Invoice #1103 in the books) go to a review queue with
     the reasons spelled out.
   - Rejected suggestions are remembered and never proposed again.
-- **Reconcile workspace** — confirm/reject suggestions (or bulk-confirm), match anything by hand side-by-side,
+- **Reconcile workspace** — confirm/reject suggestions (or bulk-confirm, or fly through the queue with
+  <kbd>J</kbd>/<kbd>K</kbd> to move, <kbd>C</kbd> to confirm, <kbd>X</kbd> to reject), match anything by hand side-by-side,
   one-click *Add to books* for bank fees or interest, unmatch reconciled pairs.
 - **Transactions** — searchable, sortable, filterable table of everything, plus manual entries. The download
   button exports exactly the rows you're looking at (all pages, same filters and sort) as CSV.

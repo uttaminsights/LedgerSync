@@ -204,6 +204,11 @@ export default function Reconcile() {
             <div>
               <h3 className="card-title">Suggested matches</h3>
               <div className="card-sub">The matcher found these pairs but wants a human to confirm — usually a timing gap, a different amount, or look-alike payments.</div>
+              {lists.suggestions.length > 0 && (
+                <div className="kbd-hint" aria-label="Keyboard shortcuts">
+                  <span><kbd>J</kbd><kbd>K</kbd> move</span><span><kbd>C</kbd> confirm</span><span><kbd>X</kbd> reject</span>
+                </div>
+              )}
             </div>
             {highConf > 0 && (
               <div className="right">
