@@ -167,7 +167,7 @@ api.post('/transactions', (req, res) => {
   if (!b.description?.trim()) throw bad('Description is required');
   const amount = Math.round(Number(b.amount) * 100);
   if (!amount) throw bad('Amount must be a non-zero number');
-  const id = insertTxn({ accountId: account.id, source: b.source, date, description: b.description.trim(), amount, category: b.category || null, reference: b.reference || null });
+  const id = insertTxn({ accountId: account.id, source: b.source, date, description: b.description.trim(), amount, category: b.category || null, reference: String(b.reference ?? '').trim() || null });
   logActivity('entry', `Added ${b.source === 'bank' ? 'bank line' : 'book entry'} “${b.description.trim()}”`, account.id);
   const matching = runMatching(account.id, { quiet: true });
   res.status(201).json({ id, matching });

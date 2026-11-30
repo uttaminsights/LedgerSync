@@ -36,5 +36,12 @@ const tx = await call('GET', `/transactions?accountId=${acc.id}&status=unmatched
 console.log('unmatched now', tx.rows.map((r) => r.description));
 const exp = await fetch(`${BASE}/export?accountId=${acc.id}`).then((r) => r.text());
 console.log(exp.split('\n').slice(0, 3).join('\n'));
+// hand-added entries with the same reference pair up even when the descriptions say little
+const today = new Date().toISOString().slice(0, 10);
+await call('POST', '/transactions', { accountId: acc.id, source: 'bank', date: today, description: 'CHQ DEP 004512', amount: 1234.5, reference: ' 004512 ' });
+const added = await call('POST', '/transactions', { accountId: acc.id, source: 'ledger', date: today, description: 'Deposit', amount: 1234.5, reference: '004512' });
+const refPair = (await call('GET', `/reconcile?accountId=${acc.id}`)).matched.find((p) => p.ledger.id === added.id);
+console.log('reference pair', refPair?.status, refPair?.reasons);
+if (!refPair?.reasons.includes('Reference matches')) throw new Error('hand-added reference was not used for matching');
 await call('DELETE', `/accounts/${acc.id}`);
 console.log('404 check', await call('GET', '/accounts/99999/nope').catch((e) => e.message));
