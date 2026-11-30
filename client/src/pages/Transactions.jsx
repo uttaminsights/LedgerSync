@@ -16,7 +16,7 @@ function AddModal({ onClose }) {
   const toast = useToast();
   const today = new Date();
   const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const [f, setF] = useState({ accountId: accountId || accounts[0]?.id || '', source: 'ledger', date: iso, description: '', amount: '', direction: 'out', category: '' });
+  const [f, setF] = useState({ accountId: accountId || accounts[0]?.id || '', source: 'ledger', date: iso, description: '', reference: '', amount: '', direction: 'out', category: '' });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -55,6 +55,11 @@ function AddModal({ onClose }) {
         <div className="field" style={{ gridColumn: '1 / -1' }}>
           <label htmlFor="a-desc">Description</label>
           <input id="a-desc" className="input" placeholder="e.g. Invoice #1102 — Nimbus Labs" value={f.description} onChange={set('description')} autoFocus />
+        </div>
+        <div className="field" style={{ gridColumn: '1 / -1' }}>
+          <label htmlFor="a-ref">Reference</label>
+          <input id="a-ref" className="input" placeholder="Optional — cheque no., UTR or invoice no. (e.g. INV1102)" value={f.reference} onChange={set('reference')} />
+          <span className="hint">If the bank line carries the same reference, the pair scores +20% and matches more reliably.</span>
         </div>
         <div className="field">
           <label htmlFor="a-amt">Amount</label>
