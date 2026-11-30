@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 process.env.LEDGERSYNC_DB = ':memory:';
 const { parseCSV, findHeaderRow, detectMapping, parseAmount, buildTransactions } = await import('../csv.js');
 const { parseDate, detectDateOrder } = await import('../dates.js');
-const { scorePair, proposeMatches, similarity } = await import('../matcher.js');
+const { scorePair, proposeMatches, similarity, docNumbers } = await import('../matcher.js');
 const { seedDemo } = await import('../seed.js');
 const { getSummary } = await import('../summary.js');
 
@@ -61,6 +61,29 @@ test('scorePair rejects impossible pairs and ranks good ones', () => {
   assert.ok(good.score >= 0.8);
   const fee = scorePair(b, { id: 6, date: '2026-11-09', amount: -510000, description: 'Kite Logistics — vendor payment' });
   assert.ok(fee.score < 0.8 && fee.score <= 0.75, 'amount differences never auto-match');
+});
+
+test('docNumbers pulls invoice, bill and PO numbers from free text', () => {
+  const nums = (description, reference) => [...docNumbers({ description, reference })];
+  assert.deepEqual(nums('NEFT CR-HDFC0123456-NIMBUS LABS-INV1042'), ['1042']);
+  assert.deepEqual(nums('Invoice #1042 — Nimbus Labs'), ['1042']);
+  assert.deepEqual(nums('Vendor payment', 'Bill No. 0077'), ['77']);
+  assert.deepEqual(nums('Customer refund — order #88213'), ['88213']);
+  assert.deepEqual(nums('BILLPAY-BESCOM-12345678'), [], 'BILLPAY is not a bill number');
+  assert.deepEqual(nums('Salaries — November 2026'), []);
+});
+
+test('different invoice numbers are never auto-matched', () => {
+  const bank = { id: 1, date: '2026-11-10', amount: 4500000, description: 'NEFT CR-HDFC0001-NIMBUS LABS-INV1102' };
+  const same = scorePair(bank, { id: 2, date: '2026-11-10', amount: 4500000, description: 'Invoice #1102 — Nimbus Labs' });
+  const other = scorePair(bank, { id: 3, date: '2026-11-10', amount: 4500000, description: 'Invoice #1103 — Nimbus Labs' });
+  assert.ok(same.score >= 0.8);
+  assert.ok(other.score < 0.8, `score ${other.score}`);
+  assert.ok(other.reasons.includes('Invoice number differs (1102 vs 1103)'));
+
+  const [m] = proposeMatches([bank], [{ id: 3, date: '2026-11-10', amount: 4500000, description: 'Invoice #1103 — Nimbus Labs' }],
+    new Set(), { dateWindow: 4, autoThreshold: 0.8 });
+  assert.equal(m.status, 'suggested', 'still offered for review in case the books have a typo');
 });
 
 test('look-alike payments are sent for review, not auto-matched', () => {
