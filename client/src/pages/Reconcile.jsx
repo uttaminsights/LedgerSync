@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check, X, ArrowLeftRight, Search, CheckCheck, Link2, Link2Off, PlusCircle, Trash2, PartyPopper, Landmark, BookOpen, Calendar,
 } from 'lucide-react';
@@ -11,12 +11,21 @@ import { CATEGORIES } from '../constants.js';
 
 const matchText = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q));
 
-function PairRow({ p, onConfirm, onReject, onUnmatch, showAccount }) {
+function PairRow({ p, onConfirm, onReject, onUnmatch, showAccount, focused, keyAction, handled }) {
   const [leaving, setLeaving] = useState(false);
+  const ref = useRef(null);
   const act = (fn) => { setLeaving(true); setTimeout(fn, 220); };
   const diff = p.bank.amount - p.ledger.amount;
+  useEffect(() => { if (focused) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [focused]);
+  // a keyboard shortcut fired on this row → play the same exit animation as a click
+  useEffect(() => {
+    if (!focused || !keyAction || handled.current === keyAction.n) return; // each key press acts once, on one row
+    handled.current = keyAction.n;
+    const fn = keyAction.type === 'confirm' ? onConfirm : onReject;
+    if (fn) act(fn);
+  }, [keyAction]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={`pair ${leaving ? 'leaving' : ''}`}>
+    <div ref={ref} className={`pair ${leaving ? 'leaving' : ''} ${focused ? 'focused' : ''}`}>
       <div className="pair-side">
         <div className="m" style={{ marginTop: 0, marginBottom: 4 }}><SourceTag source="bank" />{showAccount && <AccountChip name={p.account.name} color={p.account.color} />}</div>
         <div className="d" title={p.bank.description}>{p.bank.description}</div>
@@ -112,6 +121,9 @@ export default function Reconcile() {
   const [selLedger, setSelLedger] = useState(null);
   const [booking, setBooking] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [cursor, setCursor] = useState(0);
+  const [keyAction, setKeyAction] = useState(null); // { type: 'confirm' | 'reject', n } — n makes repeats distinct
+  const handledKey = useRef(0);
   const showAccount = !accountId;
 
   const after = (msg, kind = 'good') => { if (msg) toast(msg, kind); refresh(); };
@@ -129,6 +141,25 @@ export default function Reconcile() {
       ledger: data.unmatchedLedger.filter(txOk),
     };
   }, [data, needle]);
+
+  // Review queue shortcuts: J/K or ↓/↑ move, C/Enter confirm, X/Delete reject.
+  const queueLen = lists?.suggestions.length ?? 0;
+  useEffect(() => { setCursor((c) => Math.min(c, Math.max(0, queueLen - 1))); }, [queueLen]);
+  useEffect(() => {
+    if (tab !== 'suggestions' || booking || confirmDelete) return;
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'j' || k === 'arrowdown') setCursor((c) => Math.min(c + 1, queueLen - 1));
+      else if (k === 'k' || k === 'arrowup') setCursor((c) => Math.max(c - 1, 0));
+      else if (queueLen && (k === 'c' || k === 'enter')) setKeyAction((a) => ({ type: 'confirm', n: (a?.n ?? 0) + 1 }));
+      else if (queueLen && (k === 'x' || k === 'delete' || k === 'backspace')) setKeyAction((a) => ({ type: 'reject', n: (a?.n ?? 0) + 1 }));
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab, queueLen, booking, confirmDelete]);
 
   if (!data) return <div className="card"><Skeleton h={60} /><Skeleton h={60} style={{ marginTop: 10 }} /><Skeleton h={60} style={{ marginTop: 10 }} /></div>;
 
@@ -173,6 +204,11 @@ export default function Reconcile() {
             <div>
               <h3 className="card-title">Suggested matches</h3>
               <div className="card-sub">The matcher found these pairs but wants a human to confirm — usually a timing gap, a different amount, or look-alike payments.</div>
+              {lists.suggestions.length > 0 && (
+                <div className="kbd-hint" aria-label="Keyboard shortcuts">
+                  <span><kbd>J</kbd><kbd>K</kbd> move</span><span><kbd>C</kbd> confirm</span><span><kbd>X</kbd> reject</span>
+                </div>
+              )}
             </div>
             {highConf > 0 && (
               <div className="right">
@@ -188,8 +224,8 @@ export default function Reconcile() {
             </Empty>
           ) : (
             <div className="pairs">
-              {lists.suggestions.map((p) => (
-                <PairRow key={p.id} p={p} showAccount={showAccount}
+              {lists.suggestions.map((p, i) => (
+                <PairRow key={p.id} p={p} showAccount={showAccount} focused={i === cursor} keyAction={i === cursor ? keyAction : null} handled={handledKey}
                   onConfirm={wrap(() => api.confirm(p.id), 'Match confirmed')}
                   onReject={wrap(() => api.unmatch(p.id), 'Suggestion rejected — it won’t be proposed again')} />
               ))}
