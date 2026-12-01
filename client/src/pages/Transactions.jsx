@@ -96,13 +96,15 @@ function AddModal({ onClose }) {
 }
 
 export default function Transactions() {
-  const { accountId, refresh } = useApp();
+  const { accountId, refresh, route } = useApp();
   const toast = useToast();
-  const [source, setSource] = useState('');
-  const [status, setStatus] = useState('');
-  const [q, setQ] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  // Other pages (e.g. the dashboard's category rows) can open this page pre-filtered via the URL.
+  const init = route.params;
+  const [source, setSource] = useState(init.source ?? '');
+  const [status, setStatus] = useState(init.status ?? '');
+  const [q, setQ] = useState(init.q ?? '');
+  const [from, setFrom] = useState(init.from ?? '');
+  const [to, setTo] = useState(init.to ?? '');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState({ col: 'date', dir: 'desc' });
   const [adding, setAdding] = useState(false);
