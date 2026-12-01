@@ -224,18 +224,29 @@ export default function Dashboard() {
           <div className="card-head">
             <div>
               <h3 className="card-title">Where the money went</h3>
-              <div className="card-sub">Spend by category from your books, last 90 days</div>
+              <div className="card-sub">Spend by category from your books, last 90 days — click one to see its entries</div>
             </div>
           </div>
           {s.categories.length === 0 ? <Empty icon={BookOpen} title="No categorised spend" tone="neutral">Book entries with a category will show up here.</Empty> : (
             <div>
-              {s.categories.map((cat) => (
-                <div className="cat-row" key={cat.category} title={`${cat.n} entries`}>
+              {s.categories.map((cat) => {
+                const bar = <>
                   <div className="cat-name">{cat.category}</div>
                   <div className="cat-track"><div className="cat-bar" style={{ width: `${(cat.total / maxCat) * 100}%` }} /></div>
                   <div className="cat-val">{moneyShort(cat.total)}</div>
-                </div>
-              ))}
+                </>;
+                // "Other" and "Uncategorized" are buckets, not real categories, so they can't be searched for.
+                if (cat.category === 'Other' || cat.category === 'Uncategorized') {
+                  return <div className="cat-row" key={cat.category} title={`${cat.n} entries`}>{bar}</div>;
+                }
+                return (
+                  <button type="button" className="cat-row cat-link" key={cat.category}
+                    title={`${cat.n} entries — view them in Transactions`}
+                    onClick={() => navigate('transactions', { source: 'ledger', q: cat.category, from: s.balanceTrend[0].date, to: s.balanceTrend.at(-1).date })}>
+                    {bar}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

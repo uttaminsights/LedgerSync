@@ -275,6 +275,10 @@ a { color: var(--accent-ink); text-decoration: none; }
 .cat-track { height: 10px; background: var(--surface-3); border-radius: 0 4px 4px 0; overflow: hidden; }
 .cat-bar { height: 100%; border-radius: 0 4px 4px 0; background: var(--series-1); transition: width .8s cubic-bezier(.2,.8,.2,1); }
 .cat-val { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; min-width: 86px; }
+.cat-link { border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 6px; margin: 0 -6px; padding: 7px 6px; width: calc(100% + 12px); transition: background .15s; }
+.cat-link:hover { background: var(--hover); }
+.cat-link:hover .cat-name { color: var(--text); }
+.cat-link:focus-visible { outline: 2px solid var(--series-1); outline-offset: 1px; }
 
 .status-legend { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
 .status-legend { min-width: 150px; }
