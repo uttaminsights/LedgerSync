@@ -33,6 +33,7 @@ export const api = {
   previewImport: (csv, mapping, dateFormat, invert) => request('POST', '/import/preview', { csv, mapping, dateFormat, invert }),
   runImport: (body) => request('POST', '/import', body),
   imports: (accountId) => request('GET', `/imports${qs({ accountId })}`),
+  undoImport: (id) => request('DELETE', `/imports/${id}`),
 
   reconcile: (accountId) => request('GET', `/reconcile${qs({ accountId })}`),
   runMatching: (accountId) => request('POST', '/reconcile/run', { accountId }),
