@@ -14,7 +14,9 @@ class HttpError extends Error {
 const bad = (msg) => new HttpError(400, msg);
 const notFound = (msg) => new HttpError(404, msg);
 const optId = (v) => (v === undefined || v === null || v === '' || v === 'all' ? null : Number(v));
-const fmtCount = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// 'entry' → 'entries', 'match' → 'matches', 'line' → 'lines'
+const pluralWord = (w) => (/[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(s|x|z|ch|sh)$/.test(w) ? `${w}es` : `${w}s`);
+const fmtCount = (n, word) => `${n} ${n === 1 ? word : pluralWord(word)}`;
 
 const getAccount = (id) => {
   const a = db.prepare('SELECT * FROM accounts WHERE id = ?').get(Number(id));

@@ -82,7 +82,7 @@ export default function Dashboard() {
         <Kpi icon={Landmark} label="Bank balance" value={s.balances.bank}
           foot={<>{plural(c.bank, 'statement line')}</>} />
         <Kpi icon={BookOpen} label="Book balance" value={s.balances.book}
-          foot={<>{plural(c.ledger, 'ledger entry').replace('entrys', 'entries')}</>} />
+          foot={<>{plural(c.ledger, 'ledger entry')}</>} />
         <Kpi icon={Scale} label="Unreconciled difference" value={s.balances.difference}
           foot={inSync
             ? <span className="pill pill-good"><CheckCircle2 size={12} />Books and bank agree</span>
