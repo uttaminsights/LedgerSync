@@ -48,4 +48,6 @@ export function timeAgo(sqlDate) {
 }
 
 export const pct = (x, digits = 0) => `${(x * 100).toFixed(digits)}%`;
-export const plural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? '' : 's'}`;
+// 'entry' → 'entries', 'match' → 'matches', 'row' → 'rows'
+const pluralWord = (w) => (/[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(s|x|z|ch|sh)$/.test(w) ? `${w}es` : `${w}s`);
+export const plural = (n, w) => `${n.toLocaleString()} ${n === 1 ? w : pluralWord(w)}`;

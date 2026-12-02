@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   UploadCloud, FileSpreadsheet, Landmark, BookOpen, ArrowRight, ArrowLeft, Check, Sparkles, AlertTriangle, Download, RotateCcw,
-  GitCompareArrows, LayoutDashboard, Loader2, FlaskConical,
+  GitCompareArrows, LayoutDashboard, Loader2, FlaskConical, Undo2,
 } from 'lucide-react';
 import { api } from '../api.js';
 import { longDate, timeAgo, plural } from '../format.js';
@@ -91,6 +91,18 @@ export default function Import() {
   };
 
   const reset = () => { setStep(0); setFile(null); setPreview(null); setResult(null); };
+
+  const [undoing, setUndoing] = useState(null);
+  const undo = async (h) => {
+    const what = h.source === 'bank' ? 'bank line' : 'book entry';
+    if (!window.confirm(`Undo the import of “${h.filename}”?\n\nThis removes the ${plural(h.remaining, what)} it added, along with any matches they were part of.`)) return;
+    setUndoing(h.id);
+    try {
+      const r = await api.undoImport(h.id);
+      toast(`Removed ${plural(r.removed, what)} from ${h.filename}`);
+      refresh();
+    } catch (e) { toast(e.message, 'bad'); } finally { setUndoing(null); }
+  };
   const acc = accounts.find((a) => String(a.id) === String(target));
   const hasAmount = mapping && (mapping.amount != null || mapping.debit != null || mapping.credit != null);
 
@@ -281,7 +293,7 @@ export default function Import() {
 
       {step === 0 && (
         <div className="card">
-          <div className="card-head"><div><h3 className="card-title">Import history</h3><div className="card-sub">Re-importing the same file is safe — duplicates are skipped.</div></div></div>
+          <div className="card-head"><div><h3 className="card-title">Import history</h3><div className="card-sub">Re-importing the same file is safe — duplicates are skipped. Imported the wrong file? Undo it.</div></div></div>
           {!history?.length ? <Empty icon={FileSpreadsheet} title="No imports yet" tone="neutral">Your uploads will appear here.</Empty> : (
             <div className="list">
               {history.map((h) => (
@@ -292,7 +304,14 @@ export default function Import() {
                     <div className="li-sub"><AccountChip name={h.account_name} color={h.account_color} />·{timeAgo(h.created_at)}</div>
                   </div>
                   <SourceTag source={h.source} />
-                  <div className="num" style={{ minWidth: 80, textAlign: 'right', fontWeight: 600 }}>{h.row_count} rows</div>
+                  <div className="num" style={{ minWidth: 80, textAlign: 'right', fontWeight: 600 }}
+                    title={h.remaining < h.row_count ? `${h.row_count - h.remaining} since deleted by hand` : undefined}>
+                    {h.remaining < h.row_count ? `${h.remaining} of ${h.row_count}` : h.row_count} rows
+                  </div>
+                  <button className="btn btn-ghost btn-sm btn-icon" title="Undo this import" aria-label={`Undo import of ${h.filename}`}
+                    disabled={undoing === h.id} onClick={() => undo(h)}>
+                    {undoing === h.id ? <Loader2 size={14} className="spin" /> : <Undo2 size={14} />}
+                  </button>
                 </div>
               ))}
             </div>

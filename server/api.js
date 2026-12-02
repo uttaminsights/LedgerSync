@@ -14,7 +14,9 @@ class HttpError extends Error {
 const bad = (msg) => new HttpError(400, msg);
 const notFound = (msg) => new HttpError(404, msg);
 const optId = (v) => (v === undefined || v === null || v === '' || v === 'all' ? null : Number(v));
-const fmtCount = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// 'entry' → 'entries', 'match' → 'matches', 'line' → 'lines'
+const pluralWord = (w) => (/[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : /(s|x|z|ch|sh)$/.test(w) ? `${w}es` : `${w}s`);
+const fmtCount = (n, word) => `${n} ${n === 1 ? word : pluralWord(word)}`;
 
 const getAccount = (id) => {
   const a = db.prepare('SELECT * FROM accounts WHERE id = ?').get(Number(id));
@@ -264,8 +266,26 @@ api.post('/import', (req, res) => {
 
 api.get('/imports', (req, res) => {
   const accountId = optId(req.query.accountId);
-  res.json(db.prepare(`SELECT i.*, a.name account_name, a.color account_color FROM imports i JOIN accounts a ON a.id = i.account_id
+  res.json(db.prepare(`SELECT i.*, a.name account_name, a.color account_color,
+      (SELECT COUNT(*) FROM transactions t WHERE t.import_id = i.id) remaining
+    FROM imports i JOIN accounts a ON a.id = i.account_id
     ${accountId ? 'WHERE i.account_id = ?' : ''} ORDER BY i.id DESC LIMIT 20`).all(...(accountId ? [accountId] : [])));
+});
+
+/**
+ * Undo an import: remove every row it added (their matches go with them) and forget the upload.
+ * Counterparts that lose their match are offered to the matcher again.
+ */
+api.delete('/imports/:id', (req, res) => {
+  const imp = db.prepare('SELECT * FROM imports WHERE id = ?').get(Number(req.params.id));
+  if (!imp) throw notFound('Import not found');
+  const removed = tx(() => {
+    const r = db.prepare('DELETE FROM transactions WHERE import_id = ?').run(imp.id);
+    db.prepare('DELETE FROM imports WHERE id = ?').run(imp.id);
+    logActivity('delete', `Undid import of ${imp.filename} (${fmtCount(r.changes, imp.source === 'bank' ? 'bank line' : 'book entry')} removed)`, imp.account_id);
+    return r.changes;
+  });
+  res.json({ removed, matching: runMatching(imp.account_id, { quiet: true }) });
 });
 
 // ---------------------------------------------------------------- reconciliation
