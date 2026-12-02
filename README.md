@@ -70,6 +70,7 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
 score (exact amount)   = 0.55 + 0.20 × date closeness + 0.25 × description similarity (+0.20 if references match)
 score (amount differs) = capped at 0.75, so it always needs review; pairs > 3% apart are never proposed
 invoice no. mismatch   = −0.30 and capped at 0.60 when both sides name an invoice/bill/PO number and none agree
+gateway fee            = +0.10 when a Razorpay/PayU/Cashfree/… payout is up to 3% below the book entry (still needs review)
 ```
 
 `score ≥ auto-accept threshold` (default 80%) and no near-equal rival → **auto-matched**.
