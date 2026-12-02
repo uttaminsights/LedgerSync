@@ -456,3 +456,14 @@ kbd {
   .topbar-actions { width: 100%; flex-wrap: nowrap; }
   .topbar-actions .select { flex: 1; min-width: 0 !important; }
 }
+
+/* inline category editing (Transactions) */
+.cat-edit {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  border-radius: 4px; padding: 0 3px; margin-left: -3px; color: var(--text-3);
+}
+.cat-edit:hover, .cat-edit:focus-visible { background: var(--surface-2); color: var(--text); }
+.cat-edit:focus-visible { outline: 2px solid var(--accent); }
+.cat-edit.empty { opacity: 0; transition: opacity .15s; }
+tr:hover .cat-edit.empty, .cat-edit.empty:focus-visible { opacity: 1; }
+.cat-input { height: 24px; font-size: 12px; padding: 0 6px; width: 180px; margin-top: 2px; }
