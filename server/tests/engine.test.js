@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 process.env.LEDGERSYNC_DB = ':memory:';
 const { parseCSV, findHeaderRow, detectMapping, parseAmount, buildTransactions } = await import('../csv.js');
 const { parseDate, detectDateOrder } = await import('../dates.js');
-const { scorePair, proposeMatches, similarity, docNumbers } = await import('../matcher.js');
+const { scorePair, proposeMatches, similarity, docNumbers, gatewayFee } = await import('../matcher.js');
 const { seedDemo } = await import('../seed.js');
 const { getSummary } = await import('../summary.js');
 
@@ -84,6 +84,27 @@ test('different invoice numbers are never auto-matched', () => {
   const [m] = proposeMatches([bank], [{ id: 3, date: '2026-11-10', amount: 4500000, description: 'Invoice #1103 — Nimbus Labs' }],
     new Set(), { dateWindow: 4, autoThreshold: 0.8 });
   assert.equal(m.status, 'suggested', 'still offered for review in case the books have a typo');
+});
+
+test('gateway settlements net of fees are explained, ranked up, and still reviewed', () => {
+  const gross = 5000000; // ₹50,000 of sales booked gross
+  const net = gross - Math.round(gross * 0.0236); // Razorpay keeps 2% MDR + 18% GST
+  const bank = { id: 1, date: '2026-11-10', amount: net, description: 'RAZORPAY SETTLEMENT SETL_8812' };
+  const ledger = { id: 2, date: '2026-11-09', amount: gross, description: 'Online sales — gross (setl_8812)' };
+  assert.equal(gatewayFee(bank, ledger), 118000);
+
+  const withFee = scorePair(bank, ledger);
+  assert.ok(withFee.reasons.includes('Looks like a 2.36% gateway fee (1180.00 kept back)'), withFee.reasons.join(' | '));
+  assert.ok(withFee.score <= 0.75, 'fee differences still need a human');
+
+  const unexplained = scorePair({ ...bank, description: 'NEFT CR-ONLINE SALES 8812' }, ledger);
+  assert.equal(unexplained.fee, null);
+  assert.ok(unexplained.reasons.includes('Amount differs by 2.4%'));
+
+  assert.equal(gatewayFee({ ...bank, description: 'NEFT CR-ACME CORP' }, ledger), null, 'not a gateway');
+  assert.equal(gatewayFee({ ...bank, amount: gross + 500 }, ledger), null, 'bank received more than booked');
+  assert.equal(gatewayFee({ ...bank, amount: -net }, { ...ledger, amount: -gross }), null, 'money out');
+  assert.equal(gatewayFee({ ...bank, amount: Math.round(gross * 0.95) }, ledger), null, 'too big to be a fee');
 });
 
 test('look-alike payments are sent for review, not auto-matched', () => {

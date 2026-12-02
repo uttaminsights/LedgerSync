@@ -58,6 +58,18 @@ export function docNumbers(t) {
   return (t._doc = out);
 }
 
+// Narrations of payment-gateway payouts, which arrive net of the gateway's fee (MDR + GST).
+const GATEWAY = /(?<![a-z])(razorpay|payu|cashfree|ccavenue|paytm|phonepe|stripe|instamojo|billdesk|settle(ment)?|setl|payout)(?![a-z])/i;
+const MAX_FEE = 0.03; // gateways in India typically keep ~2–2.5% incl. GST
+
+/** A money-in bank line from a gateway that is slightly less than the book entry → the gap is probably the fee. */
+export function gatewayFee(bank, ledger) {
+  if (!(bank.amount > 0 && ledger.amount > bank.amount)) return null;
+  if (!GATEWAY.test(`${bank.description} ${bank.reference ?? ''}`)) return null;
+  const fee = ledger.amount - bank.amount;
+  return fee / ledger.amount <= MAX_FEE ? fee : null;
+}
+
 /**
  * Score how likely a bank line and a book entry are the same real-world transaction.
  * Returns null when they cannot be the same (different direction, too far apart, amounts too different).
@@ -79,6 +91,8 @@ export function scorePair(bank, ledger, { dateWindow = 4 } = {}) {
   if (amtDiff === 0) score = 0.55 + 0.2 * dateScore + 0.25 * sim;
   else score = 0.25 + 0.15 * dateScore + 0.35 * sim - relDiff * 3;
   if (refMatch) score += 0.2;
+  const fee = gatewayFee(bank, ledger);
+  if (fee) score += 0.1; // an expected kind of difference, so rank it above unexplained ones (still capped below)
 
   // Both sides name an invoice/bill number and they disagree → probably a different invoice for the same amount.
   const bankDocs = docNumbers(bank), ledgerDocs = docNumbers(ledger);
@@ -89,14 +103,16 @@ export function scorePair(bank, ledger, { dateWindow = 4 } = {}) {
   score = Math.max(0, Math.min(cap, score));
 
   const reasons = [];
-  reasons.push(amtDiff === 0 ? 'Exact amount' : `Amount differs by ${(relDiff * 100).toFixed(1)}%`);
+  if (amtDiff === 0) reasons.push('Exact amount');
+  else if (fee) reasons.push(`Looks like a ${(fee / ledger.amount * 100).toFixed(2)}% gateway fee (${(fee / 100).toFixed(2)} kept back)`);
+  else reasons.push(`Amount differs by ${(relDiff * 100).toFixed(1)}%`);
   reasons.push(dayDiff === 0 ? 'Same day' : `${dayDiff} day${dayDiff > 1 ? 's' : ''} apart`);
   if (refMatch) reasons.push('Reference matches');
   if (docMismatch) reasons.push(`Invoice number differs (${[...bankDocs][0]} vs ${[...ledgerDocs][0]})`);
   if (sim >= 0.5) reasons.push('Description matches');
   else if (sim >= 0.2) reasons.push('Description partly matches');
 
-  return { score: Math.round(score * 1000) / 1000, dayDiff, amtDiff, sim, reasons };
+  return { score: Math.round(score * 1000) / 1000, dayDiff, amtDiff, sim, fee, reasons };
 }
 
 const SUGGEST_THRESHOLD = 0.45;
