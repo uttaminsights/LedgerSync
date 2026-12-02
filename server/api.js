@@ -154,6 +154,15 @@ api.get('/transactions/export', (req, res) => {
   res.send(lines.map((l) => l.map(csvCell).join(',')).join('\n'));
 });
 
+/** Categories already in use, most-used first — feeds the category pickers alongside the built-in list. */
+api.get('/categories', (req, res) => {
+  const accountId = optId(req.query.accountId);
+  res.json(db.prepare(`
+    SELECT TRIM(category) category, COUNT(*) n FROM transactions
+    WHERE TRIM(COALESCE(category, '')) != '' ${accountId ? 'AND account_id = ?' : ''}
+    GROUP BY TRIM(category) ORDER BY n DESC, category`).all(...(accountId ? [accountId] : [])));
+});
+
 function insertTxn({ accountId, source, date, description, amount, category = null, reference = null }) {
   const r = db.prepare('INSERT INTO transactions (account_id, source, date, description, amount, category, reference) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(accountId, source, date, description, amount, category, reference);

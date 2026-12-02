@@ -29,6 +29,7 @@ export const api = {
   updateTransaction: (id, t) => request('PATCH', `/transactions/${id}`, t),
   deleteTransaction: (id) => request('DELETE', `/transactions/${id}`),
   bookTransaction: (id, body) => request('POST', `/transactions/${id}/book`, body),
+  categories: (accountId) => request('GET', `/categories${qs({ accountId })}`),
 
   previewImport: (csv, mapping, dateFormat, invert) => request('POST', '/import/preview', { csv, mapping, dateFormat, invert }),
   runImport: (body) => request('POST', '/import', body),

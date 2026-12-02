@@ -56,6 +56,17 @@ test('undoing an import removes its rows and frees their partners', async () => 
   assert.equal(again.body.inserted, 2);
 });
 
+test('categories in use are listed most-used first', async () => {
+  const { body: acc } = await call('POST', '/accounts', { name: 'Category Bank' });
+  const add = (description, category) => call('POST', '/transactions', { accountId: acc.id, source: 'ledger', date: '2026-11-10', description, amount: -100, category });
+  await add('Tea', 'Meals');
+  await add('Lunch', ' Meals ');
+  await add('Flight', 'Travel');
+  await add('Misc', '');
+  const { body } = await call('GET', `/categories?accountId=${acc.id}`);
+  assert.deepEqual(body, [{ category: 'Meals', n: 2 }, { category: 'Travel', n: 1 }]);
+});
+
 test('undoing an unknown import is a 404', async () => {
   const r = await call('DELETE', '/imports/99999');
   assert.equal(r.status, 404);
