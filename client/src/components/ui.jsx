@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertTriangle, CircleDashed, Sparkles, Hand, X, Info, XCircle } from 'lucide-react';
 import { money } from '../format.js';
+import { api } from '../api.js';
+import { CATEGORIES } from '../constants.js';
 
 // ------------------------------------------------------------------ app context
 export const AppContext = createContext(null);
@@ -160,4 +162,19 @@ export function ConfidenceBar({ score }) {
       <div className="conf"><div style={{ width: `${score * 100}%`, background: color }} /></div>
     </>
   );
+}
+
+// ------------------------------------------------------------------ categories
+/** Categories for pickers: the ones already in use (most-used first), then the built-in list. */
+export function useCategories() {
+  const { data } = useLoad(() => api.categories(), []);
+  const used = (data ?? []).map((c) => c.category);
+  const seen = new Set(used.map((c) => c.toLowerCase()));
+  return [...used, ...CATEGORIES.filter((c) => !seen.has(c.toLowerCase()))];
+}
+
+/** <datalist> of categories, for inputs with list={id}. */
+export function CategoryList({ id }) {
+  const categories = useCategories();
+  return <datalist id={id}>{categories.map((c) => <option key={c} value={c} />)}</datalist>;
 }

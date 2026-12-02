@@ -5,9 +5,8 @@ import {
 import { api } from '../api.js';
 import { money, shortDate, longDate, plural } from '../format.js';
 import {
-  useApp, useLoad, useToast, Amount, AccountChip, StatusPill, ConfidenceBar, Empty, Modal, Skeleton, SourceTag,
+  useApp, useLoad, useToast, Amount, AccountChip, StatusPill, ConfidenceBar, Empty, Modal, Skeleton, SourceTag, CategoryList,
 } from '../components/ui.jsx';
-import { CATEGORIES } from '../constants.js';
 
 const matchText = (q, ...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q));
 
@@ -104,7 +103,7 @@ function BookModal({ txn, onClose, onDone }) {
         <div className="field">
           <label htmlFor="bk-cat">Category</label>
           <input id="bk-cat" className="input" list="cat-list" value={category} onChange={(e) => setCategory(e.target.value)} />
-          <datalist id="cat-list">{CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist>
+          <CategoryList id="cat-list" />
         </div>
       </div>
     </Modal>

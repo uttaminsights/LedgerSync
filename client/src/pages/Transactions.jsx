@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Search, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2, Inbox, Download, Calendar, X } from 'lucide-react';
 import { api } from '../api.js';
 import { money, longDate, plural } from '../format.js';
-import { useApp, useLoad, useToast, StatusPill, SourceTag, Amount, AccountChip, Modal, Empty, Skeleton } from '../components/ui.jsx';
-import { CATEGORIES } from '../constants.js';
+import { useApp, useLoad, useToast, StatusPill, SourceTag, Amount, AccountChip, Modal, Empty, Skeleton, CategoryList } from '../components/ui.jsx';
 
 function useDebounced(value, ms = 250) {
   const [v, setV] = useState(value);
@@ -88,7 +87,7 @@ function AddModal({ onClose }) {
         <div className="field">
           <label htmlFor="a-cat">Category</label>
           <input id="a-cat" className="input" list="cat-list-2" value={f.category} onChange={set('category')} placeholder="Optional" />
-          <datalist id="cat-list-2">{CATEGORIES.map((c) => <option key={c} value={c} />)}</datalist>
+          <CategoryList id="cat-list-2" />
         </div>
       </div>
     </Modal>
