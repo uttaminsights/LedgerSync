@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2, Inbox, Download, Calendar, X } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, ArrowUpDown, ArrowUp, ArrowDown, Plus, Trash2, Inbox, Download, Calendar, X, Tag } from 'lucide-react';
 import { api } from '../api.js';
 import { money, longDate, plural } from '../format.js';
 import { useApp, useLoad, useToast, StatusPill, SourceTag, Amount, AccountChip, Modal, Empty, Skeleton, CategoryList } from '../components/ui.jsx';
@@ -91,6 +91,39 @@ function AddModal({ onClose }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** A transaction's category, editable in place: click, type or pick, Enter to save, Esc to cancel. */
+function CategoryEdit({ t, onSaved }) {
+  const toast = useToast();
+  const [value, setValue] = useState(null); // null = not editing
+  const [busy, setBusy] = useState(false);
+
+  const save = async () => {
+    const next = value?.trim() ?? '';
+    if (next === (t.category ?? '')) return setValue(null);
+    setBusy(true);
+    try {
+      await api.updateTransaction(t.id, { category: next });
+      toast(next ? `Category set to ${next}` : 'Category cleared');
+      setValue(null);
+      onSaved();
+    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
+  };
+
+  if (value === null) {
+    return (
+      <button className={`cat-edit ${t.category ? '' : 'empty'}`} onClick={() => setValue(t.category ?? '')}
+        title="Change category" aria-label={`Change category of ${t.description}`}>
+        {t.category || <><Tag size={11} />Add category</>}
+      </button>
+    );
+  }
+  return (
+    <input className="input cat-input" list="cat-inline" value={value} autoFocus disabled={busy} placeholder="Category"
+      aria-label="Category" onChange={(e) => setValue(e.target.value)} onBlur={save}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setValue(null); }} />
   );
 }
 
@@ -191,7 +224,10 @@ export default function Transactions() {
                   <td><SourceTag source={t.source} /></td>
                   <td className="desc-cell">
                     <div className="d" title={t.description}>{t.description}</div>
-                    <div className="s">{[t.category, t.reference && `Ref ${t.reference}`].filter(Boolean).join(' · ') || ' '}</div>
+                    <div className="s">
+                      <CategoryEdit t={t} onSaved={refresh} />
+                      {t.reference && <span> · Ref {t.reference}</span>}
+                    </div>
                   </td>
                   {!accountId && <td style={{ whiteSpace: 'nowrap' }}><AccountChip name={t.account_name} color={t.account_color} /></td>}
                   <td><StatusPill status={t.match_status} /></td>
@@ -213,6 +249,7 @@ export default function Transactions() {
           <button className="btn btn-sm btn-icon" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Next page"><ChevronRight size={16} /></button>
         </div>
       )}
+      <CategoryList id="cat-inline" />
       {adding && <AddModal onClose={() => setAdding(false)} />}
     </div>
   );
