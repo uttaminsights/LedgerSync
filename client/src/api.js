@@ -15,7 +15,7 @@ const qs = (params = {}) => {
 };
 
 export const api = {
-  summary: (accountId) => request('GET', `/summary${qs({ accountId })}`),
+  summary: (accountId, days) => request('GET', `/summary${qs({ accountId, days })}`),
   settings: () => request('GET', '/settings'),
   saveSettings: (s) => request('PUT', '/settings', s),
 

@@ -3,8 +3,15 @@ import { addDays, daysBetween, fromISO, todayISO } from './dates.js';
 
 const MATCHED = "('auto','confirmed','manual')";
 
-/** Everything the dashboard needs in one round trip. accountId = null → all accounts. */
-export function getSummary(accountId = null) {
+/** Look-back periods the dashboard offers, in days. */
+export const PERIODS = [30, 90, 180, 365];
+export const DEFAULT_PERIOD = 90;
+
+/**
+ * Everything the dashboard needs in one round trip. accountId = null → all accounts.
+ * days sets how far back the balance trend and category spend look; anything not in PERIODS falls back to 90.
+ */
+export function getSummary(accountId = null, days = DEFAULT_PERIOD) {
   const acc = accountId ? Number(accountId) : null;
   const where = acc ? 'AND t.account_id = ?' : '';
   const p = acc ? [acc] : [];
@@ -32,8 +39,8 @@ export function getSummary(accountId = null) {
   const matchedBank = bankStatus.matched ?? 0;
   const matchRate = totals.bank.count ? matchedBank / totals.bank.count : 0;
 
-  // ---- Balance trend: bank vs books, daily, last 90 days -------------------------------
-  const DAYS = 90;
+  // ---- Balance trend: bank vs books, daily, over the chosen period ---------------------
+  const DAYS = PERIODS.includes(Number(days)) ? Number(days) : DEFAULT_PERIOD;
   const start = addDays(today, -DAYS + 1);
   const series = (source) => {
     const before = db.prepare(`SELECT COALESCE(SUM(amount),0) v FROM transactions t WHERE source = ? AND date < ? ${where}`).get(source, start, ...p).v;
@@ -63,7 +70,7 @@ export function getSummary(accountId = null) {
     if (r.amount > 0) w.inflow += r.amount; else w.outflow += -r.amount;
   }
 
-  // ---- Spend by category (books), last 90 days -----------------------------------------
+  // ---- Spend by category (books), over the chosen period -----------------------------------------
   const cats = db.prepare(`
     SELECT COALESCE(NULLIF(category,''),'Uncategorized') category, -SUM(amount) total, COUNT(*) n
     FROM transactions t WHERE source = 'ledger' AND amount < 0 AND date >= ? ${where}
@@ -90,6 +97,7 @@ export function getSummary(accountId = null) {
 
   return {
     generatedAt: new Date().toISOString(),
+    period: { days: DAYS, from: start, to: today },
     balances: {
       bank: opening + totals.bank.sum,
       book: opening + totals.ledger.sum,
