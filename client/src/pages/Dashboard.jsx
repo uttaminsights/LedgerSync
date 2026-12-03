@@ -5,6 +5,7 @@ import {
   Landmark, BookOpen, Scale, CheckCircle2, AlertTriangle, CircleDashed, ArrowRight, Upload, Sparkles, Hand,
   GitCompareArrows, Trash2, XCircle, Link2Off, PlusCircle, Download,
 } from 'lucide-react';
+import { useState } from 'react';
 import { api } from '../api.js';
 import { money, moneyShort, shortDate, pct, timeAgo, plural } from '../format.js';
 import { useApp, useLoad, CountUp, Ring, SourceTag, Amount, AccountChip, Empty, Skeleton } from '../components/ui.jsx';
@@ -40,9 +41,39 @@ const ACTIVITY_ICON = {
   book: PlusCircle, entry: PlusCircle, delete: Trash2, account: Landmark,
 };
 
+const PERIODS = [
+  { days: 30, label: '30D' },
+  { days: 90, label: '90D' },
+  { days: 180, label: '6M' },
+  { days: 365, label: '1Y' },
+];
+
+function usePeriod() {
+  const [days, setDays] = useState(() => {
+    try { return Number(localStorage.getItem('ls-period')) || 90; } catch { return 90; }
+  });
+  const choose = (d) => {
+    setDays(d);
+    try { localStorage.setItem('ls-period', String(d)); } catch { /* storage unavailable */ }
+  };
+  return [days, choose];
+}
+
+function PeriodPicker({ days, onChange }) {
+  return (
+    <div className="seg" role="group" aria-label="Dashboard period">
+      {PERIODS.map((p) => (
+        <button type="button" key={p.days} className={days === p.days ? 'on' : ''} aria-pressed={days === p.days}
+          title={`Last ${p.days} days`} onClick={() => onChange(p.days)}>{p.label}</button>
+      ))}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { accountId, navigate } = useApp();
-  const { data: s, loading } = useLoad(() => api.summary(accountId || null), [accountId]);
+  const [days, setDays] = usePeriod();
+  const { data: s, loading } = useLoad(() => api.summary(accountId || null, days), [accountId, days]);
 
   if (!s) {
     return (
@@ -77,6 +108,11 @@ export default function Dashboard() {
 
   return (
     <div className="fade-in" style={{ display: 'contents', opacity: loading ? 0.7 : 1 }}>
+      <div className="dash-toolbar">
+        <span className="faint">Charts cover the last {s.period.days} days</span>
+        <PeriodPicker days={s.period.days} onChange={setDays} />
+      </div>
+
       {/* ---------------------------------------------------------------- KPIs */}
       <div className="grid kpis">
         <Kpi icon={Landmark} label="Bank balance" value={s.balances.bank}
