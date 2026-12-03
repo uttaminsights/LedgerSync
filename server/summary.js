@@ -7,6 +7,14 @@ const MATCHED = "('auto','confirmed','manual')";
 export const PERIODS = [30, 90, 180, 365];
 export const DEFAULT_PERIOD = 90;
 
+/** Age bands for open exceptions, in days since the transaction date. */
+export const AGE_BUCKETS = [
+  { key: '0-30', label: 'Under 30 days', min: 0, max: 30 },
+  { key: '31-60', label: '31–60 days', min: 31, max: 60 },
+  { key: '61-90', label: '61–90 days', min: 61, max: 90 },
+  { key: '90+', label: 'Over 90 days', min: 91, max: null },
+];
+
 /**
  * Everything the dashboard needs in one round trip. accountId = null → all accounts.
  * days sets how far back the balance trend and category spend look; anything not in PERIODS falls back to 90.
@@ -87,6 +95,22 @@ export function getSummary(accountId = null, days = DEFAULT_PERIOD) {
     WHERE NOT EXISTS (SELECT 1 FROM matches m WHERE m.bank_id = t.id OR m.ledger_id = t.id) ${where}
     ORDER BY t.date ASC LIMIT 6`).all(...p).map((e) => ({ ...e, ageDays: daysBetween(e.date, today) }));
 
+  // ---- Ageing of open exceptions: how long unmatched items have been waiting ----------
+  const ageing = AGE_BUCKETS.map((b) => ({ ...b, count: 0, amount: 0 }));
+  for (const r of db.prepare(`
+    SELECT t.date, t.amount FROM transactions t
+    WHERE NOT EXISTS (SELECT 1 FROM matches m WHERE m.bank_id = t.id OR m.ledger_id = t.id) ${where}`).all(...p)) {
+    const age = Math.max(0, daysBetween(r.date, today));
+    const b = ageing.find((x) => age >= x.min && (x.max === null || age <= x.max));
+    b.count += 1;
+    b.amount += Math.abs(r.amount);
+  }
+  // Date range each bucket covers, so the UI can link straight to its rows.
+  for (const b of ageing) {
+    b.to = addDays(today, -b.min);
+    b.from = b.max === null ? null : addDays(today, -b.max);
+  }
+
   const activity = db.prepare(`
     SELECT ac.*, a.name account_name, a.color account_color FROM activity ac
     LEFT JOIN accounts a ON a.id = ac.account_id
@@ -118,6 +142,7 @@ export function getSummary(accountId = null, days = DEFAULT_PERIOD) {
     cashflow: weeks,
     categories: topCats,
     exceptions,
+    ageing,
     activity,
     lastImport,
   };
