@@ -89,6 +89,8 @@ export default function Dashboard() {
   const trend = s.balanceTrend.map((d) => ({ ...d, label: shortDate(d.date), gap: d.bank - d.book }));
   const flow = s.cashflow.map((w) => ({ ...w, label: shortDate(w.week) }));
   const maxCat = Math.max(1, ...s.categories.map((x) => x.total));
+  const periodText = s.period.days === 365 ? 'last 12 months' : s.period.days === 180 ? 'last 6 months' : `last ${s.period.days} days`;
+  const tickEvery = Math.max(1, Math.round(s.period.days / 6)) - 1;
   const donut = [
     { key: 'matched', name: 'Matched', value: c.matched, color: 'var(--good)', icon: CheckCircle2 },
     { key: 'suggested', name: 'Needs review', value: c.suggested, color: 'var(--warn)', icon: AlertTriangle },
@@ -109,7 +111,7 @@ export default function Dashboard() {
   return (
     <div className="fade-in" style={{ display: 'contents', opacity: loading ? 0.7 : 1 }}>
       <div className="dash-toolbar">
-        <span className="faint">Charts cover the last {s.period.days} days</span>
+        <span className="faint">Balance and spend cover the {periodText}</span>
         <PeriodPicker days={s.period.days} onChange={setDays} />
       </div>
 
@@ -138,7 +140,7 @@ export default function Dashboard() {
           <div className="card-head">
             <div>
               <h3 className="card-title">Bank vs. book balance</h3>
-              <div className="card-sub">Daily closing balance, last 90 days — the gap is what's left to reconcile</div>
+              <div className="card-sub">Daily closing balance, {periodText} — the gap is what's left to reconcile</div>
             </div>
             <div className="right legend">
               <span><i className="swatch line" style={{ background: 'var(--series-1)' }} />Bank</span>
@@ -155,7 +157,7 @@ export default function Dashboard() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid vertical={false} stroke="var(--grid)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} interval={14} tickMargin={8} />
+                <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} interval={tickEvery} tickMargin={8} />
                 <YAxis tickFormatter={moneyShort} tickLine={false} axisLine={false} width={68} domain={['auto', 'auto']} />
                 <Tooltip cursor={{ stroke: 'var(--axis)', strokeDasharray: '3 3' }}
                   content={<Tip rows={(d) => [
@@ -260,7 +262,7 @@ export default function Dashboard() {
           <div className="card-head">
             <div>
               <h3 className="card-title">Where the money went</h3>
-              <div className="card-sub">Spend by category from your books, last 90 days — click one to see its entries</div>
+              <div className="card-sub">Spend by category from your books, {periodText} — click one to see its entries</div>
             </div>
           </div>
           {s.categories.length === 0 ? <Empty icon={BookOpen} title="No categorised spend" tone="neutral">Book entries with a category will show up here.</Empty> : (
@@ -278,7 +280,7 @@ export default function Dashboard() {
                 return (
                   <button type="button" className="cat-row cat-link" key={cat.category}
                     title={`${cat.n} entries — view them in Transactions`}
-                    onClick={() => navigate('transactions', { source: 'ledger', q: cat.category, from: s.balanceTrend[0].date, to: s.balanceTrend.at(-1).date })}>
+                    onClick={() => navigate('transactions', { source: 'ledger', q: cat.category, from: s.period.from, to: s.period.to })}>
                     {bar}
                   </button>
                 );
