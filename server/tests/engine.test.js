@@ -143,3 +143,13 @@ test('summary period sets the trend length and falls back to 90 days', () => {
   const spend = (s) => s.categories.reduce((a, c) => a + c.total, 0);
   assert.ok(spend(getSummary(null, 30)) <= spend(getSummary(null, 180)), 'a shorter period never shows more spend');
 });
+
+test('open exceptions are split into age buckets that add up', () => {
+  const s = getSummary(null);
+  assert.deepEqual(s.ageing.map((b) => b.key), ['0-30', '31-60', '61-90', '90+']);
+  const total = s.ageing.reduce((a, b) => a + b.count, 0);
+  assert.equal(total, s.counts.unmatchedBank + s.counts.unmatchedLedger, 'every unmatched line lands in one bucket');
+  for (const b of s.ageing) assert.ok(b.amount >= 0);
+  assert.equal(s.ageing[0].to, s.period.to);
+  assert.equal(s.ageing[3].from, null, 'the oldest bucket is open-ended');
+});
