@@ -44,17 +44,19 @@ const ACTIVITY_ICON = {
 // Older buckets get warmer colours: the longer something waits, the harder it is to explain.
 const AGE_TONE = ['var(--text-3)', 'var(--warn)', 'var(--series-4)', 'var(--bad)'];
 
-function AgeingStrip({ buckets }) {
+function AgeingStrip({ buckets, onOpen }) {
   const most = Math.max(1, ...buckets.map((b) => b.count));
   return (
     <div className="ageing" aria-label="Open exceptions by age">
       {buckets.map((b, i) => (
-        <div className="age-cell" key={b.key}>
+        <button type="button" className="age-cell age-link" key={b.key} disabled={!b.count}
+          title={b.count ? `See these ${b.count} unmatched items in Transactions` : 'Nothing this old'}
+          onClick={() => onOpen(b)}>
           <div className="age-label">{b.label}</div>
           <div className="age-count num" style={{ color: b.count ? AGE_TONE[i] : 'var(--text-3)' }}>{b.count}</div>
           <div className="age-sum faint num">{moneyShort(b.amount)}</div>
           <div className="age-track"><div style={{ width: `${(b.count / most) * 100}%`, background: AGE_TONE[i] }} /></div>
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -319,7 +321,8 @@ export default function Dashboard() {
             </div>
             <div className="right"><button className="btn btn-ghost btn-sm" onClick={() => navigate('reconcile', { tab: 'unmatched' })}>View all <ArrowRight size={14} /></button></div>
           </div>
-          {s.exceptions.length > 0 && <AgeingStrip buckets={s.ageing} />}
+          {s.exceptions.length > 0 && <AgeingStrip buckets={s.ageing}
+            onOpen={(b) => navigate('transactions', { status: 'unmatched', ...(b.from ? { from: b.from } : {}), to: b.to })} />}
           {s.exceptions.length === 0 ? <Empty title="Nothing outstanding">Every transaction has a partner. Nice work.</Empty> : (
             <div className="list">
               {s.exceptions.map((e) => (
