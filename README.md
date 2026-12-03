@@ -41,7 +41,9 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
 ## Features
 
 - **Dashboard** — bank vs. book balance trend, reconciliation status, weekly cash flow, spend by category,
-  oldest open exceptions and an activity feed. Filter everything by account.
+  oldest open exceptions and an activity feed. Filter everything by account, and pick the period the balance
+  trend and spend cover (30 days, 90 days, 6 months or a year). Open exceptions are grouped by age (under 30,
+  31–60, 61–90, over 90 days); click a group to see its items in Transactions.
 - **Smart CSV import** — skips bank preamble lines, auto-detects columns (date, narration, debit/credit or signed
   amount, reference, category, Dr/Cr), reads `DD/MM/YY`, `MM/DD/YYYY`, `2026-11-03`, `03-Nov-2026`, Indian digit
   grouping (`1,23,456.78`), `(500)` and `250 Dr`. Re-importing the same file never creates duplicates.
@@ -61,7 +63,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
 - **Transactions** — searchable, sortable, filterable table of everything, plus manual entries. The download
   button exports exactly the rows you're looking at (all pages, same filters and sort) as CSV.
 - **Accounts & settings** — per-account balances and progress, date tolerance and auto-accept threshold, currency.
-- **Export** — download a reconciliation report CSV (dashboard → download icon).
+- **Export** — download a reconciliation report CSV (dashboard → download icon), or print the dashboard as a
+  one-page-per-section report (dashboard → Print, or Ctrl+P). It always prints in the light theme.
 - Dark & light themes, responsive down to phone width.
 
 ## How matching works

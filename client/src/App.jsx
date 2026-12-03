@@ -73,6 +73,18 @@ function Shell() {
     try { localStorage.setItem('ls-theme', theme); } catch { /* storage unavailable */ }
   }, [theme]);
   useEffect(() => setMenuOpen(false), [route.name]);
+  // Print in the light theme whatever is on screen, so reports don't come out as dark pages.
+  useEffect(() => {
+    let before = null;
+    const toLight = () => {
+      before ??= document.documentElement.dataset.theme; // beforeprint can fire twice; keep the first theme
+      document.documentElement.dataset.theme = 'light';
+    };
+    const restore = () => { if (before) document.documentElement.dataset.theme = before; before = null; };
+    window.addEventListener('beforeprint', toLight);
+    window.addEventListener('afterprint', restore);
+    return () => { window.removeEventListener('beforeprint', toLight); window.removeEventListener('afterprint', restore); };
+  }, []);
 
   const scoped = accountId ? accounts.filter((a) => String(a.id) === String(accountId)) : accounts;
   const totals = useMemo(() => scoped.reduce((t, a) => ({

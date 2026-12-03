@@ -479,3 +479,22 @@ kbd {
 .cat-edit.empty { opacity: 0; transition: opacity .15s; }
 tr:hover .cat-edit.empty, .cat-edit.empty:focus-visible { opacity: 1; }
 .cat-input { height: 24px; font-size: 12px; padding: 0 6px; width: 180px; margin-top: 2px; }
+
+/* ---------------------------------------------------------------- print
+   Printing (Ctrl+P or the dashboard's Print button) gives a clean report: no navigation,
+   no buttons, cards kept whole. App.jsx switches to the light theme while the page prints. */
+.print-only { display: none; }
+.report-head { border-bottom: 2px solid #141824; padding-bottom: 8px; }
+.report-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff; font-size: 12px; }
+  body::before, .sidebar, .topbar, .modal-back, .toasts, .no-print, .btn, .seg { display: none !important; }
+  .print-only { display: block !important; }
+  .shell { display: block; }
+  .content { padding: 0; gap: 14px; max-width: none; }
+  .card { box-shadow: none; border-color: #d9dce3; break-inside: avoid; }
+  .grid { gap: 14px; }
+  .fade-in { animation: none !important; }
+  a { color: inherit; text-decoration: none; }
+}
