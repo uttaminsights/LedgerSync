@@ -30,7 +30,7 @@ const getTxn = (id) => {
 };
 
 // ---------------------------------------------------------------- summary & settings
-api.get('/summary', (req, res) => res.json(getSummary(optId(req.query.accountId))));
+api.get('/summary', (req, res) => res.json(getSummary(optId(req.query.accountId), req.query.days)));
 
 api.get('/settings', (_req, res) => res.json(getSettings()));
 api.put('/settings', (req, res) => {

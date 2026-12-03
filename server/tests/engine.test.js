@@ -132,3 +132,14 @@ test('demo seed reconciles most lines and leaves realistic exceptions', () => {
   assert.equal(s.balanceTrend.length, 90);
   assert.equal(s.cashflow.length, 12);
 });
+
+test('summary period sets the trend length and falls back to 90 days', () => {
+  const short = getSummary(null, 30);
+  assert.equal(short.period.days, 30);
+  assert.equal(short.balanceTrend.length, 30);
+  assert.equal(short.balanceTrend[0].date, short.period.from);
+  assert.equal(getSummary(null, '365').balanceTrend.length, 365);
+  assert.equal(getSummary(null, 7).period.days, 90, 'unknown periods fall back to the default');
+  const spend = (s) => s.categories.reduce((a, c) => a + c.total, 0);
+  assert.ok(spend(getSummary(null, 30)) <= spend(getSummary(null, 180)), 'a shorter period never shows more spend');
+});
