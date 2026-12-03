@@ -484,6 +484,8 @@ tr:hover .cat-edit.empty, .cat-edit.empty:focus-visible { opacity: 1; }
    Printing (Ctrl+P or the dashboard's Print button) gives a clean report: no navigation,
    no buttons, cards kept whole. App.jsx switches to the light theme while the page prints. */
 .print-only { display: none; }
+.report-head { border-bottom: 2px solid #141824; padding-bottom: 8px; }
+.report-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
 @media print {
   @page { size: A4; margin: 12mm; }
   body { background: #fff; font-size: 12px; }

@@ -3,11 +3,11 @@ import {
 } from 'recharts';
 import {
   Landmark, BookOpen, Scale, CheckCircle2, AlertTriangle, CircleDashed, ArrowRight, Upload, Sparkles, Hand,
-  GitCompareArrows, Trash2, XCircle, Link2Off, PlusCircle, Download,
+  GitCompareArrows, Trash2, XCircle, Link2Off, PlusCircle, Download, Printer,
 } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api.js';
-import { money, moneyShort, shortDate, pct, timeAgo, plural } from '../format.js';
+import { money, moneyShort, shortDate, longDate, pct, timeAgo, plural } from '../format.js';
 import { useApp, useLoad, CountUp, Ring, SourceTag, Amount, AccountChip, Empty, Skeleton } from '../components/ui.jsx';
 
 function Tip({ active, payload, label, rows }) {
@@ -92,8 +92,9 @@ function PeriodPicker({ days, onChange }) {
 }
 
 export default function Dashboard() {
-  const { accountId, navigate } = useApp();
+  const { accountId, accounts, navigate } = useApp();
   const [days, setDays] = usePeriod();
+  const accountName = accounts.find((a) => String(a.id) === String(accountId))?.name ?? 'All accounts';
   const { data: s, loading } = useLoad(() => api.summary(accountId || null, days), [accountId, days]);
 
   if (!s) {
@@ -131,9 +132,19 @@ export default function Dashboard() {
 
   return (
     <div className="fade-in" style={{ display: 'contents', opacity: loading ? 0.7 : 1 }}>
-      <div className="dash-toolbar">
+      <div className="print-only report-head">
+        <div className="report-title">LedgerSync reconciliation report</div>
+        <div className="faint">
+          {accountName} · {longDate(s.period.from)} – {longDate(s.period.to)} · printed {longDate(s.generatedAt)}
+        </div>
+      </div>
+
+      <div className="dash-toolbar no-print">
         <span className="faint">Balance and spend cover the {periodText}</span>
         <PeriodPicker days={s.period.days} onChange={setDays} />
+        <button type="button" className="btn btn-sm" onClick={() => window.print()} title="Print this dashboard or save it as a PDF">
+          <Printer size={15} />Print
+        </button>
       </div>
 
       {/* ---------------------------------------------------------------- KPIs */}
