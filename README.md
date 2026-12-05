@@ -44,6 +44,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
   oldest open exceptions and an activity feed. Filter everything by account, and pick the period the balance
   trend and spend cover (30 days, 90 days, 6 months or a year). Open exceptions are grouped by age (under 30,
   31–60, 61–90, over 90 days); click a group to see its items in Transactions.
+  A **Today vs. yesterday** card compares money in and out, bank and book lines, rows imported and matches made
+  across the last two days; click either day to open its transactions.
 - **Smart CSV import** — skips bank preamble lines, auto-detects columns (date, narration, debit/credit or signed
   amount, reference, category, Dr/Cr), reads `DD/MM/YY`, `MM/DD/YYYY`, `2026-11-03`, `03-Nov-2026`, Indian digit
   grouping (`1,23,456.78`), `(500)` and `250 Dr`. Re-importing the same file never creates duplicates.
