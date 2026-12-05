@@ -117,6 +117,33 @@ export function getSummary(accountId = null, days = DEFAULT_PERIOD) {
     ${acc ? 'WHERE ac.account_id = ? OR ac.account_id IS NULL' : ''}
     ORDER BY ac.id DESC LIMIT 8`).all(...p);
 
+  // ---- Today vs yesterday: what moved on each of the last two days ------------------------
+  const yesterday = addDays(today, -1);
+  const dayStats = (day) => {
+    const money = db.prepare(`
+      SELECT
+        COALESCE(SUM(CASE WHEN source = 'bank' AND amount > 0 THEN amount ELSE 0 END),0) moneyIn,
+        COALESCE(SUM(CASE WHEN source = 'bank' AND amount < 0 THEN -amount ELSE 0 END),0) moneyOut,
+        SUM(CASE WHEN source = 'bank' THEN 1 ELSE 0 END) bankLines,
+        SUM(CASE WHEN source = 'ledger' THEN 1 ELSE 0 END) bookEntries
+      FROM transactions t WHERE date = ? ${where}`).get(day, ...p);
+    // created_at is stored in UTC; compare it as a local date so "today" means the user's today.
+    const imported = db.prepare(`SELECT COUNT(*) v FROM transactions t WHERE date(created_at,'localtime') = ? ${where}`).get(day, ...p).v;
+    const matched = db.prepare(`
+      SELECT COUNT(*) v FROM matches m
+      WHERE m.status IN ${MATCHED} AND date(m.created_at,'localtime') = ? ${acc ? 'AND m.account_id = ?' : ''}`).get(day, ...p).v;
+    return {
+      date: day,
+      moneyIn: money.moneyIn,
+      moneyOut: money.moneyOut,
+      bankLines: money.bankLines ?? 0,
+      bookEntries: money.bookEntries ?? 0,
+      imported,
+      matched,
+    };
+  };
+  const daily = { today: dayStats(today), yesterday: dayStats(yesterday) };
+
   const lastImport = db.prepare(`SELECT MAX(created_at) v FROM imports ${acc ? 'WHERE account_id = ?' : ''}`).get(...p).v;
 
   return {
@@ -144,6 +171,7 @@ export function getSummary(accountId = null, days = DEFAULT_PERIOD) {
     exceptions,
     ageing,
     activity,
+    daily,
     lastImport,
   };
 }

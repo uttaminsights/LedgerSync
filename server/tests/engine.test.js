@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 process.env.LEDGERSYNC_DB = ':memory:';
 const { parseCSV, findHeaderRow, detectMapping, parseAmount, buildTransactions } = await import('../csv.js');
-const { parseDate, detectDateOrder } = await import('../dates.js');
+const { parseDate, detectDateOrder, addDays } = await import('../dates.js');
 const { scorePair, proposeMatches, similarity, docNumbers, gatewayFee } = await import('../matcher.js');
 const { seedDemo } = await import('../seed.js');
 const { getSummary } = await import('../summary.js');
@@ -152,4 +152,17 @@ test('open exceptions are split into age buckets that add up', () => {
   for (const b of s.ageing) assert.ok(b.amount >= 0);
   assert.equal(s.ageing[0].to, s.period.to);
   assert.equal(s.ageing[3].from, null, 'the oldest bucket is open-ended');
+});
+
+test('today vs yesterday covers the last two calendar days', () => {
+  const s = getSummary(null);
+  assert.equal(s.daily.today.date, s.period.to);
+  assert.equal(s.daily.yesterday.date, addDays(s.period.to, -1));
+  for (const d of [s.daily.today, s.daily.yesterday]) {
+    for (const k of ['moneyIn', 'moneyOut', 'bankLines', 'bookEntries', 'imported', 'matched']) {
+      assert.ok(Number.isInteger(d[k]) && d[k] >= 0, `${d.date} ${k} = ${d[k]}`);
+    }
+  }
+  // The demo was seeded moments ago, so every row counts as imported today.
+  assert.equal(s.daily.today.imported, s.counts.bank + s.counts.ledger);
 });

@@ -3,7 +3,7 @@ import {
 } from 'recharts';
 import {
   Landmark, BookOpen, Scale, CheckCircle2, AlertTriangle, CircleDashed, ArrowRight, Upload, Sparkles, Hand,
-  GitCompareArrows, Trash2, XCircle, Link2Off, PlusCircle, Download, Printer,
+  GitCompareArrows, Trash2, XCircle, Link2Off, PlusCircle, Download, Printer, CalendarDays, TrendingUp, TrendingDown, Minus,
 } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api.js';
@@ -58,6 +58,58 @@ function AgeingStrip({ buckets, onOpen }) {
           <div className="age-track"><div style={{ width: `${(b.count / most) * 100}%`, background: AGE_TONE[i] }} /></div>
         </button>
       ))}
+    </div>
+  );
+}
+
+// For money out and open work, going up is bad news; for the rest, up is good.
+const DAY_METRICS = [
+  { key: 'moneyIn', label: 'Money in', money: true, upIsGood: true },
+  { key: 'moneyOut', label: 'Money out', money: true, upIsGood: false },
+  { key: 'bankLines', label: 'Bank lines', upIsGood: null },
+  { key: 'bookEntries', label: 'Book entries', upIsGood: null },
+  { key: 'imported', label: 'Rows imported', upIsGood: null },
+  { key: 'matched', label: 'Matches made', upIsGood: true },
+];
+
+function Delta({ now, before, upIsGood, isMoney }) {
+  const diff = now - before;
+  if (diff === 0) return <span className="delta flat"><Minus size={12} />same</span>;
+  const tone = upIsGood === null ? 'flat' : (diff > 0) === upIsGood ? 'up' : 'down';
+  const I = diff > 0 ? TrendingUp : TrendingDown;
+  const amount = isMoney ? moneyShort(Math.abs(diff)) : Math.abs(diff).toLocaleString();
+  return <span className={`delta ${tone}`}><I size={12} />{diff > 0 ? '+' : '−'}{amount}</span>;
+}
+
+function DayCompare({ daily, onOpenDay }) {
+  const { today, yesterday } = daily;
+  const fmt = (m, v) => (m.money ? moneyShort(v) : v.toLocaleString());
+  return (
+    <div className="card">
+      <div className="card-head">
+        <div>
+          <h3 className="card-title">Today vs. yesterday</h3>
+          <div className="card-sub">Bank and book lines dated each day, plus what you imported and matched</div>
+        </div>
+        <div className="right day-links no-print">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpenDay(yesterday.date)}
+            title="See yesterday's transactions"><CalendarDays size={14} />Yesterday · {shortDate(yesterday.date)}</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onOpenDay(today.date)}
+            title="See today's transactions"><CalendarDays size={14} />Today · {shortDate(today.date)}</button>
+        </div>
+      </div>
+      <div className="daycmp">
+        {DAY_METRICS.map((m) => (
+          <div className="day-cell" key={m.key}>
+            <div className="age-label">{m.label}</div>
+            <div className="day-now num">{fmt(m, today[m.key])}</div>
+            <div className="day-foot">
+              <span className="faint num" title="Yesterday">vs {fmt(m, yesterday[m.key])}</span>
+              <Delta now={today[m.key]} before={yesterday[m.key]} upIsGood={m.upIsGood} isMoney={m.money} />
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -165,6 +217,8 @@ export default function Dashboard() {
           </div>
         </Kpi>
       </div>
+
+      {s.daily && <DayCompare daily={s.daily} onOpenDay={(d) => navigate('transactions', { from: d, to: d })} />}
 
       {/* ---------------------------------------------------------------- balance trend + status */}
       <div className="grid g-2-1">
