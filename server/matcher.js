@@ -74,14 +74,14 @@ export function gatewayFee(bank, ledger) {
  * Score how likely a bank line and a book entry are the same real-world transaction.
  * Returns null when they cannot be the same (different direction, too far apart, amounts too different).
  */
-export function scorePair(bank, ledger, { dateWindow = 4 } = {}) {
+export function scorePair(bank, ledger, { dateWindow = 4, amountTolerance = 0.03 } = {}) {
   if (Math.sign(bank.amount) !== Math.sign(ledger.amount)) return null;
   const dayDiff = Math.abs(daysBetween(bank.date, ledger.date));
   if (dayDiff > dateWindow) return null;
 
   const amtDiff = bank.amount - ledger.amount;
   const relDiff = Math.abs(amtDiff) / Math.max(Math.abs(bank.amount), Math.abs(ledger.amount));
-  if (relDiff > 0.03) return null;
+  if (relDiff > amountTolerance) return null;
 
   const sim = tokenSimilarity(toks(bank), toks(ledger));
   const refMatch = !!bank.reference && !!ledger.reference && normRef(bank.reference) === normRef(ledger.reference);
@@ -176,7 +176,12 @@ export function proposeMatches(bankTxns, ledgerTxns, rejected, opts) {
 /** Run the matcher over every unmatched transaction (optionally for one account). */
 export function runMatching(accountId = null, { quiet = false } = {}) {
   const settings = getSettings();
-  const opts = { dateWindow: Number(settings.dateWindow) || 4, autoThreshold: Number(settings.autoThreshold) || 0.8 };
+  const tolerance = Number(settings.amountTolerance);
+  const opts = {
+    dateWindow: Number(settings.dateWindow) || 4,
+    autoThreshold: Number(settings.autoThreshold) || 0.8,
+    amountTolerance: Number.isFinite(tolerance) ? tolerance / 100 : 0.03, // stored as a percentage
+  };
   const accountIds = accountId
     ? [Number(accountId)]
     : db.prepare('SELECT id FROM accounts').all().map((r) => r.id);

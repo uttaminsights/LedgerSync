@@ -108,6 +108,7 @@ export const DEFAULT_SETTINGS = {
   dateFormat: 'auto',      // auto | DMY | MDY | YMD — how ambiguous CSV dates are read
   dateWindow: '4',         // days either side a bank line may differ from the book entry
   autoThreshold: '0.8',    // confidence at/above which matches are accepted without review
+  amountTolerance: '3',    // % a bank line's amount may differ from the book entry and still be suggested
 };
 
 export function getSettings() {
