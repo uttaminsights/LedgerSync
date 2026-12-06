@@ -166,3 +166,14 @@ test('today vs yesterday covers the last two calendar days', () => {
   // The demo was seeded moments ago, so every row counts as imported today.
   assert.equal(s.daily.today.imported, s.counts.bank + s.counts.ledger);
 });
+
+test('amount tolerance decides how far apart amounts may be', () => {
+  const bank = { id: 1, date: '2026-11-10', amount: -1000000, description: 'NEFT DR-KITE LOGISTICS-99' };
+  const ledger = { id: 2, date: '2026-11-10', amount: -1050000, description: 'Kite Logistics — vendor payment' }; // 4.8% apart
+  assert.equal(scorePair(bank, ledger), null, 'outside the default 3%');
+  assert.equal(scorePair(bank, ledger, { amountTolerance: 0.04 }), null);
+  const loose = scorePair(bank, ledger, { amountTolerance: 0.05 });
+  assert.ok(loose && loose.score <= 0.75, 'allowed, but still needs review');
+  assert.equal(scorePair(bank, { ...ledger, amount: -1000500 }, { amountTolerance: 0 }), null, '0% means exact amounts only');
+  assert.ok(scorePair(bank, { ...ledger, amount: -1000000 }, { amountTolerance: 0 }));
+});

@@ -72,3 +72,11 @@ test('undoing an unknown import is a 404', async () => {
   assert.equal(r.status, 404);
   assert.equal(r.body.error, 'Import not found');
 });
+
+test('amount tolerance is saved as a percentage and validated', async () => {
+  const ok = await call('PUT', '/settings', { amountTolerance: 5 });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.amountTolerance, '5');
+  assert.equal((await call('PUT', '/settings', { amountTolerance: 25 })).status, 400);
+  assert.equal((await call('PUT', '/settings', { amountTolerance: 3 })).body.amountTolerance, '3');
+});
