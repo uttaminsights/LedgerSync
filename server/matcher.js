@@ -137,40 +137,41 @@ export function proposeMatches(bankTxns, ledgerTxns, rejected, opts) {
     }
   }
 
-  // A pair is ambiguous when either side has a near-equal alternative (e.g. two identical rent payments).
-  const best = (key) => {
-    const m = new Map();
-    for (const p of pairs) {
-      const id = p[key].id;
-      const list = m.get(id) ?? [];
-      list.push(p.score);
-      m.set(id, list);
-    }
-    return m;
-  };
-  const bankScores = best('bank'), ledgerScores = best('ledger');
-  // true when some *other* candidate (skip one copy of our own score) is within the gap
-  const hasRival = (list, score) => {
-    let skippedSelf = false;
-    return list.some((s) => {
-      if (!skippedSelf && s === score) { skippedSelf = true; return false; }
-      return Math.abs(s - score) < AMBIGUITY_GAP;
-    });
-  };
-  const isAmbiguous = (p) => hasRival(bankScores.get(p.bank.id), p.score) || hasRival(ledgerScores.get(p.ledger.id), p.score);
-
+  // Pick the best one-to-one assignment, highest score first (closer dates break ties).
   pairs.sort((a, b) => b.score - a.score || a.dayDiff - b.dayDiff);
-  const usedB = new Set(), usedL = new Set();
+  const bankHome = new Map(), ledgerHome = new Map(); // id → the pair it ended up in
   const chosen = [];
   for (const p of pairs) {
-    if (usedB.has(p.bank.id) || usedL.has(p.ledger.id)) continue;
-    usedB.add(p.bank.id); usedL.add(p.ledger.id);
-    const ambiguous = isAmbiguous(p);
-    const status = p.amtDiff === 0 && !ambiguous && p.score >= opts.autoThreshold ? 'auto' : 'suggested';
-    if (ambiguous) p.reasons.push('Similar candidates exist');
-    chosen.push({ ...p, status });
+    if (bankHome.has(p.bank.id) || ledgerHome.has(p.ledger.id)) continue;
+    bankHome.set(p.bank.id, p); ledgerHome.set(p.ledger.id, p);
+    chosen.push(p);
   }
-  return chosen;
+
+  // A pair is ambiguous when either side has a near-equal alternative (e.g. two identical rent payments)…
+  const bySide = { bank: new Map(), ledger: new Map() };
+  for (const p of pairs) {
+    for (const side of ['bank', 'ledger']) {
+      const list = bySide[side].get(p[side].id) ?? [];
+      list.push(p);
+      bySide[side].set(p[side].id, list);
+    }
+  }
+  // …unless that alternative's other half already has a home that suits it at least as well.
+  // Two rent payments a day apart, each with its own book entry, are not really in doubt.
+  const claimedElsewhere = (rival, otherSide, homes) => {
+    const home = homes.get(rival[otherSide].id);
+    return !!home && home !== rival && home.score >= rival.score;
+  };
+  const isAmbiguous = (p) =>
+    bySide.bank.get(p.bank.id).some((r) => r !== p && Math.abs(p.score - r.score) < AMBIGUITY_GAP && !claimedElsewhere(r, 'ledger', ledgerHome)) ||
+    bySide.ledger.get(p.ledger.id).some((r) => r !== p && Math.abs(p.score - r.score) < AMBIGUITY_GAP && !claimedElsewhere(r, 'bank', bankHome));
+
+  return chosen.map((p) => {
+    const ambiguous = isAmbiguous(p);
+    if (ambiguous) p.reasons.push('Similar candidates exist');
+    const status = p.amtDiff === 0 && !ambiguous && p.score >= opts.autoThreshold ? 'auto' : 'suggested';
+    return { ...p, status };
+  });
 }
 
 /** Run the matcher over every unmatched transaction (optionally for one account). */
