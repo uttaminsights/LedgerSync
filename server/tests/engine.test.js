@@ -177,3 +177,23 @@ test('amount tolerance decides how far apart amounts may be', () => {
   assert.equal(scorePair(bank, { ...ledger, amount: -1000500 }, { amountTolerance: 0 }), null, '0% means exact amounts only');
   assert.ok(scorePair(bank, { ...ledger, amount: -1000000 }, { amountTolerance: 0 }));
 });
+
+test('a look-alike that already has its own match does not hold a pair back', () => {
+  const opts = { dateWindow: 4, autoThreshold: 0.8 };
+  // Two equal rent payments a day apart, each booked on its own day.
+  const bank = [
+    { id: 1, date: '2026-11-10', amount: -3000000, description: 'ACH DR-OFFICE RENT' },
+    { id: 2, date: '2026-11-11', amount: -3000000, description: 'ACH DR-OFFICE RENT' },
+  ];
+  const ledger = [
+    { id: 10, date: '2026-11-10', amount: -3000000, description: 'Office rent' },
+    { id: 11, date: '2026-11-11', amount: -3000000, description: 'Office rent' },
+  ];
+  const ms = proposeMatches(bank, ledger, new Set(), opts);
+  assert.deepEqual(ms.map((m) => [m.bank.id, m.ledger.id, m.status]).sort(), [[1, 10, 'auto'], [2, 11, 'auto']]);
+
+  // With only one bank line, the second book entry is a real alternative, so a human decides.
+  const [only] = proposeMatches(bank.slice(0, 1), ledger, new Set(), opts);
+  assert.equal(only.status, 'suggested');
+  assert.ok(only.reasons.includes('Similar candidates exist'));
+});
