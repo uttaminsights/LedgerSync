@@ -26,7 +26,7 @@ export default function Settings() {
     try {
       await api.saveSettings({
         currency: f.currency, locale: f.locale, dateFormat: f.dateFormat,
-        dateWindow: Number(f.dateWindow), autoThreshold: Number(f.autoThreshold),
+        dateWindow: Number(f.dateWindow), autoThreshold: Number(f.autoThreshold), amountTolerance: Number(f.amountTolerance),
       });
       toast('Settings saved'); refresh();
     } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
@@ -46,7 +46,7 @@ export default function Settings() {
     } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); setConfirm(null); }
   };
 
-  const dirty = ['currency', 'dateFormat', 'dateWindow', 'autoThreshold'].some((k) => String(f[k]) !== String(settings[k]));
+  const dirty = ['currency', 'dateFormat', 'dateWindow', 'autoThreshold', 'amountTolerance'].some((k) => String(f[k]) !== String(settings[k]));
 
   return (
     <div className="grid g-1-1" style={{ alignItems: 'start' }}>
@@ -60,6 +60,11 @@ export default function Settings() {
             <label htmlFor="s-window">Date tolerance — <span className="num" style={{ color: 'var(--text)' }}>±{f.dateWindow} days</span></label>
             <input id="s-window" type="range" min="0" max="15" value={f.dateWindow} onChange={(e) => setF({ ...f, dateWindow: e.target.value })} style={{ accentColor: 'var(--accent)' }} />
             <span className="hint">How far apart a bank line and a book entry can be and still pair up. Cheques and card settlements often need 3–5 days.</span>
+          </div>
+          <div className="field">
+            <label htmlFor="s-amt">Amount tolerance — <span className="num" style={{ color: 'var(--text)' }}>{Number(f.amountTolerance) === 0 ? 'exact only' : `±${f.amountTolerance}%`}</span></label>
+            <input id="s-amt" type="range" min="0" max="10" step="0.5" value={f.amountTolerance} onChange={(e) => setF({ ...f, amountTolerance: e.target.value })} style={{ accentColor: 'var(--accent)' }} />
+            <span className="hint">How different the two amounts can be and still be suggested — bank charges, rounding and gateway fees. Anything that isn't an exact match is always sent for review.</span>
           </div>
           <div className="field">
             <label htmlFor="s-thr">Auto-accept confidence — <span className="num" style={{ color: 'var(--text)' }}>{Math.round(f.autoThreshold * 100)}%</span></label>

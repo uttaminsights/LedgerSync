@@ -64,7 +64,7 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
   one-click *Add to books* for bank fees or interest, unmatch reconciled pairs.
 - **Transactions** — searchable, sortable, filterable table of everything, plus manual entries. The download
   button exports exactly the rows you're looking at (all pages, same filters and sort) as CSV.
-- **Accounts & settings** — per-account balances and progress, date tolerance and auto-accept threshold, currency.
+- **Accounts & settings** — per-account balances and progress, date tolerance, amount tolerance (0–10%, default 3%) and auto-accept threshold, currency.
 - **Export** — download a reconciliation report CSV (dashboard → download icon), or print the dashboard as a
   one-page-per-section report (dashboard → Print, or Ctrl+P). It always prints in the light theme.
 - Dark & light themes, responsive down to phone width.

@@ -37,6 +37,7 @@ api.put('/settings', (req, res) => {
   const s = req.body ?? {};
   if (s.dateWindow !== undefined && !(Number(s.dateWindow) >= 0 && Number(s.dateWindow) <= 30)) throw bad('Date window must be 0–30 days');
   if (s.autoThreshold !== undefined && !(Number(s.autoThreshold) >= 0.5 && Number(s.autoThreshold) <= 1)) throw bad('Auto-match threshold must be between 0.5 and 1');
+  if (s.amountTolerance !== undefined && !(Number(s.amountTolerance) >= 0 && Number(s.amountTolerance) <= 10)) throw bad('Amount tolerance must be 0–10%');
   if (s.currency !== undefined && !/^[A-Z]{3}$/.test(s.currency)) throw bad('Currency must be a 3-letter ISO code');
   res.json(setSettings(s));
 });
