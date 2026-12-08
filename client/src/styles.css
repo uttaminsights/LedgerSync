@@ -261,6 +261,9 @@ a { color: var(--accent-ink); text-decoration: none; }
 .pill-bad { background: var(--bad-soft); color: var(--bad-ink); }
 .pill-neutral { background: var(--surface-3); color: var(--text-2); }
 .pill-accent { background: var(--accent-soft); color: var(--accent-ink); }
+.pill-link { border: 0; font-family: inherit; cursor: pointer; }
+.pill-link:hover { filter: brightness(1.15); text-decoration: underline; }
+.pill-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
 .src-tag { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; }
 .src-bank { background: color-mix(in srgb, var(--series-1) 16%, transparent); color: var(--series-1); }
