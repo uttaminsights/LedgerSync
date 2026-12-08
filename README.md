@@ -57,6 +57,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
   - Look-alike payments, timing gaps, **amount differences** (e.g. gateway fees) and **different invoice
     numbers** (INV1102 in the bank vs Invoice #1103 in the books) go to a review queue with
     the reasons spelled out.
+  - A look-alike only counts as a rival while it's still free: two equal rent payments a day apart, each
+    booked on its own day, are both matched automatically.
   - Rejected suggestions are remembered and never proposed again — the **Rejected** tab lists them with an
     *Undo* that sends the pair back to the review queue.
 - **Reconcile workspace** — confirm/reject suggestions (or bulk-confirm, or fly through the queue with
