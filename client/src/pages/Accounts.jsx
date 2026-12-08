@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Trash2, Pencil, Upload, GitCompareArrows, CheckCircle2, AlertTriangle, Landmark } from 'lucide-react';
+import { Plus, Trash2, Pencil, Upload, GitCompareArrows, CheckCircle2, AlertTriangle, Landmark, ListChecks } from 'lucide-react';
 import { api } from '../api.js';
 import { money, pct, timeAgo } from '../format.js';
 import { useApp, useToast, Modal, Empty } from '../components/ui.jsx';
@@ -66,7 +66,7 @@ export default function Accounts() {
   const [editing, setEditing] = useState(null); // null | 'new' | account
   const [deleting, setDeleting] = useState(null);
 
-  const open = (a, page) => { setAccountId(String(a.id)); navigate(page); };
+  const open = (a, page, params) => { setAccountId(String(a.id)); navigate(page, params); };
 
   return (
     <>
@@ -110,6 +110,12 @@ export default function Accounts() {
                   {diff === 0
                     ? <span className="pill pill-good"><CheckCircle2 size={12} />In sync</span>
                     : <span className="pill pill-warn"><AlertTriangle size={12} />Off by {money(diff, { sign: true })}</span>}
+                  {a.unmatched > 0 && (
+                    <button className="pill pill-accent pill-link" onClick={() => open(a, 'transactions', { status: 'unmatched' })}
+                      title="Show the bank lines and book entries with no match yet">
+                      <ListChecks size={12} />{a.unmatched} open item{a.unmatched === 1 ? '' : 's'}
+                    </button>
+                  )}
                   <span className="faint" style={{ fontSize: 12, marginLeft: 'auto' }}>Imported {timeAgo(a.last_import)}</span>
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>

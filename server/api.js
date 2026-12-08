@@ -51,6 +51,8 @@ const ACCOUNT_STATS = `
     a.opening_balance + (SELECT COALESCE(SUM(amount),0) FROM transactions t WHERE t.account_id = a.id AND t.source = 'ledger') book_balance,
     (SELECT COUNT(*) FROM matches m WHERE m.account_id = a.id AND m.status IN ('auto','confirmed','manual')) matched,
     (SELECT COUNT(*) FROM matches m WHERE m.account_id = a.id AND m.status = 'suggested') suggested,
+    (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id
+       AND NOT EXISTS (SELECT 1 FROM matches m WHERE m.bank_id = t.id OR m.ledger_id = t.id)) unmatched,
     (SELECT MAX(created_at) FROM imports i WHERE i.account_id = a.id) last_import
   FROM accounts a`;
 

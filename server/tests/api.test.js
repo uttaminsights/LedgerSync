@@ -80,3 +80,16 @@ test('amount tolerance is saved as a percentage and validated', async () => {
   assert.equal((await call('PUT', '/settings', { amountTolerance: 25 })).status, 400);
   assert.equal((await call('PUT', '/settings', { amountTolerance: 3 })).body.amountTolerance, '3');
 });
+
+test('accounts report how many lines are still unmatched', async () => {
+  const { body: acc } = await call('POST', '/accounts', { name: 'Open Items Bank' });
+  await call('POST', '/import', { csv: BOOKS, accountId: acc.id, source: 'ledger', mapping, filename: 'books.csv' });
+  const stats = async () => (await call('GET', '/accounts')).body.find((a) => a.id === acc.id);
+  assert.equal((await stats()).unmatched, 2, 'books without a statement are all open');
+
+  await call('POST', '/import', { csv: BANK, accountId: acc.id, source: 'bank', mapping, filename: 'bank.csv' });
+  assert.equal((await stats()).unmatched, 0, 'every line found its partner');
+
+  await call('POST', '/transactions', { accountId: acc.id, source: 'bank', date: '2026-11-20', description: 'Bank charges', amount: -59 });
+  assert.equal((await stats()).unmatched, 1);
+});
