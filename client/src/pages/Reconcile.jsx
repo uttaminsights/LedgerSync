@@ -150,6 +150,7 @@ export default function Reconcile() {
     if (tab !== 'suggestions' || booking || confirmDelete) return;
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      if (document.querySelector('.modal-back')) return; // a dialog (e.g. the shortcuts list) is open
       const k = e.key.toLowerCase();
       if (k === 'j' || k === 'arrowdown') setCursor((c) => Math.min(c + 1, queueLen - 1));
       else if (k === 'k' || k === 'arrowup') setCursor((c) => Math.max(c - 1, 0));
