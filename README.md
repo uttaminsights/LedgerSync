@@ -69,6 +69,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
 - **Accounts & settings** — per-account balances and progress, date tolerance, amount tolerance (0–10%, default 3%) and auto-accept threshold, currency.
 - **Export** — download a reconciliation report CSV (dashboard → download icon), or print the dashboard as a
   one-page-per-section report (dashboard → Print, or Ctrl+P). It always prints in the light theme.
+- **Keyboard shortcuts** — <kbd>G</kbd> then <kbd>D</kbd>/<kbd>R</kbd>/<kbd>T</kbd>/<kbd>I</kbd>/<kbd>A</kbd>/<kbd>S</kbd> jumps to
+  Dashboard, Reconcile, Transactions, Import, Accounts or Settings; <kbd>?</kbd> (or the keyboard icon) lists every shortcut.
 - Dark & light themes, responsive down to phone width.
 
 ## How matching works
