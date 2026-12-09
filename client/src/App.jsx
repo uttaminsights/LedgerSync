@@ -42,6 +42,27 @@ export const navigate = (name, params) => {
   window.location.hash = `/${name}${params ? `?${new URLSearchParams(params)}` : ''}`;
 };
 
+// "G then a letter" jumps between pages, like Gmail or GitHub: G D dashboard, G R reconcile, …
+export const GO_KEYS = { d: 'dashboard', r: 'reconcile', t: 'transactions', i: 'import', a: 'accounts', s: 'settings' };
+const isTyping = (e) => e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]');
+
+function useGoKeys() {
+  useEffect(() => {
+    let armed = 0; // timestamp of the last bare "g"
+    const onKey = (e) => {
+      if (isTyping(e) || document.querySelector('.modal-back')) return;
+      const k = e.key.toLowerCase();
+      if (armed && Date.now() - armed < 1500 && GO_KEYS[k]) {
+        armed = 0;
+        e.preventDefault();
+        navigate(GO_KEYS[k]);
+      } else armed = k === 'g' ? Date.now() : 0;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+
 function Shell() {
   const route = useHashRoute();
   const toast = useToast();
@@ -55,6 +76,7 @@ function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [matching, setMatching] = useState(false);
 
+  useGoKeys();
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const setAccountId = (id) => {
     setAccountIdState(id);
