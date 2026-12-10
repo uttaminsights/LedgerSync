@@ -520,4 +520,6 @@ tr:hover .cat-edit.empty, .cat-edit.empty:focus-visible { opacity: 1; }
   .grid { gap: 14px; }
   .fade-in { animation: none !important; }
   a { color: inherit; text-decoration: none; }
+  /* Keep legend dots, progress and category bars: browsers drop background colours when printing by default. */
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
