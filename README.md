@@ -6,16 +6,42 @@ Import a bank statement and your ledger export (Tally, QuickBooks, Zoho, a sprea
 matching transactions, flags the ones that need a human eye, and shows you exactly what's left to reconcile on a
 live dashboard.
 
+![CI](https://github.com/uttaminsights/LedgerSync/actions/workflows/ci.yml/badge.svg)
+![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-339933?logo=nodedotjs&logoColor=white)
+![React 19](https://img.shields.io/badge/react-19-61dafb?logo=react&logoColor=black)
+![SQLite](https://img.shields.io/badge/sqlite-built--in-003b57?logo=sqlite&logoColor=white)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+
 ![Dashboard](docs/screenshots/dashboard.png)
 
-| Review queue | Smart CSV import |
+| Review queue | Transactions |
 | --- | --- |
-| ![Reconcile](docs/screenshots/reconcile.png) | ![Import](docs/screenshots/import.png) |
+| ![Reconcile](docs/screenshots/reconcile.png) | ![Transactions](docs/screenshots/transactions.png) |
+| **Smart CSV import** | **Accounts** |
+| ![Import](docs/screenshots/import.png) | ![Accounts](docs/screenshots/accounts.png) |
+| **Per-account matching rules** | **Settings** |
+| ![Account matching rules](docs/screenshots/account-rules.png) | ![Settings](docs/screenshots/settings.png) |
 
-<details><summary>Light theme</summary>
+<details><summary>Light theme, phone, printed report and keyboard shortcuts</summary>
 
 ![Dashboard, light theme](docs/screenshots/dashboard-light.png)
+
+| Phone | Printed report (A4) |
+| --- | --- |
+| <img src="docs/screenshots/mobile.png" width="300" alt="Dashboard on a phone"> | <img src="docs/screenshots/print-report.png" width="420" alt="First page of the printed report"> |
+
+![Keyboard shortcuts](docs/screenshots/shortcuts.png)
 </details>
+
+## Tech stack
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| UI | React 19, Vite, Recharts, lucide icons | Fast dev loop, code-split pages, accessible charts |
+| API | Node + Express 5 | Small REST surface (`server/api.js`) |
+| Storage | Built-in `node:sqlite` (WAL) | Zero native modules; money stored as integer paise |
+| Matching | Hand-written scorer + one-to-one assignment (`server/matcher.js`) | Explainable: every suggestion lists its reasons |
+| Quality | `node:test` unit + API tests, end-to-end script, GitHub Actions CI | Every PR runs tests and a production build |
 
 ## Quick start
 
@@ -107,3 +133,7 @@ client/src/
 ```
 
 Amounts are stored as integers in minor units (paise/cents), so totals never drift from floating-point rounding.
+
+## License
+
+[MIT](LICENSE)
