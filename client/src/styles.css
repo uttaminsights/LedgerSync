@@ -369,6 +369,9 @@ kbd {
   border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--surface-2); color: var(--text-2);
 }
 .pairs { display: flex; flex-direction: column; gap: 10px; }
+.rules-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.rules-head { display: flex; align-items: center; gap: 7px; font-weight: 650; font-size: 13.5px; margin-bottom: 4px; }
+@media (max-width: 560px) { .rules-box > div:last-child { grid-template-columns: 1fr !important; } }
 .shortcut-group + .shortcut-group { margin-top: 18px; }
 .shortcut-group .nav-label { margin-bottom: 6px; }
 .shortcut-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; font-size: 13.5px; border-bottom: 1px solid var(--border); }
