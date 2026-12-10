@@ -93,3 +93,26 @@ test('accounts report how many lines are still unmatched', async () => {
   await call('POST', '/transactions', { accountId: acc.id, source: 'bank', date: '2026-11-20', description: 'Bank charges', amount: -59 });
   assert.equal((await stats()).unmatched, 1);
 });
+
+test('an account can have its own matching rules', async () => {
+  const { body: acc } = await call('POST', '/accounts', { name: 'Rules Bank' });
+  // 5% apart: outside the default 3% amount tolerance, inside a 6% one.
+  const bank = 'Date,Narration,Amount\n2026-11-10,PAYOUT SETTLEMENT,9500\n';
+  const books = 'Date,Description,Amount\n2026-11-10,Payout settlement,10000\n';
+  await call('POST', '/import', { csv: books, accountId: acc.id, source: 'ledger', mapping, filename: 'b.csv' });
+  const first = await call('POST', '/import', { csv: bank, accountId: acc.id, source: 'bank', mapping, filename: 'k.csv' });
+  assert.equal(first.body.matching.auto + first.body.matching.suggested, 0);
+
+  const bad = await call('PATCH', `/accounts/${acc.id}`, { amountTolerance: 6, dateWindow: 99 });
+  assert.equal(bad.status, 400);
+  const unchanged = await call('GET', '/accounts');
+  assert.equal(unchanged.body.find((a) => a.id === acc.id).amount_tolerance, null, 'a rejected update writes nothing');
+
+  const ok = await call('PATCH', `/accounts/${acc.id}`, { amountTolerance: 6 });
+  assert.equal(ok.body.amount_tolerance, 6);
+  const run = await call('POST', '/reconcile/run', { accountId: acc.id });
+  assert.equal(run.body.suggested, 1);
+
+  const cleared = await call('PATCH', `/accounts/${acc.id}`, { amountTolerance: null });
+  assert.equal(cleared.body.amount_tolerance, null);
+});

@@ -71,6 +71,18 @@ api.post('/accounts', (req, res) => {
 api.patch('/accounts/:id', (req, res) => {
   const a = getAccount(req.params.id);
   const b = req.body ?? {};
+  // Matching rules: a number overrides the global setting for this account, null/'' goes back to it.
+  const RULES = {
+    dateWindow: ['date_window', 0, 30, 'Date window must be 0–30 days'],
+    amountTolerance: ['amount_tolerance', 0, 10, 'Amount tolerance must be 0–10%'],
+    autoThreshold: ['auto_threshold', 0.5, 1, 'Auto-match threshold must be between 0.5 and 1'],
+  };
+  const ruleUpdates = Object.entries(RULES).filter(([key]) => key in b).map(([key, [col, min, max, msg]]) => {
+    const v = b[key] === null || b[key] === '' ? null : Number(b[key]);
+    if (v !== null && !(v >= min && v <= max)) throw bad(msg); // validate everything before writing anything
+    return [col, v];
+  });
+  for (const [col, v] of ruleUpdates) db.prepare(`UPDATE accounts SET ${col} = ? WHERE id = ?`).run(v, a.id);
   db.prepare('UPDATE accounts SET name = ?, institution = ?, type = ?, color = ?, opening_balance = ? WHERE id = ?').run(
     b.name?.trim() || a.name,
     b.institution ?? a.institution,
