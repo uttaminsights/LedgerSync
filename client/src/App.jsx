@@ -1,11 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard, GitCompareArrows, ListOrdered, Upload, Landmark, Settings as SettingsIcon,
-  ArrowRightLeft, Moon, Sun, Wand2, Menu, Loader2,
+  ArrowRightLeft, Moon, Sun, Wand2, Menu, Loader2, Keyboard,
 } from 'lucide-react';
 import { api } from './api.js';
 import { configureFormat, pct } from './format.js';
-import { AppContext, ToastProvider, useToast, Ring, Skeleton } from './components/ui.jsx';
+import { AppContext, ToastProvider, useToast, Ring, Skeleton, Modal } from './components/ui.jsx';
 
 // Each page is its own chunk, so e.g. the charting library only loads with the dashboard.
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
@@ -42,6 +42,58 @@ export const navigate = (name, params) => {
   window.location.hash = `/${name}${params ? `?${new URLSearchParams(params)}` : ''}`;
 };
 
+// "G then a letter" jumps between pages, like Gmail or GitHub: G D dashboard, G R reconcile, …
+export const GO_KEYS = { d: 'dashboard', r: 'reconcile', t: 'transactions', i: 'import', a: 'accounts', s: 'settings' };
+const isTyping = (e) => e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]');
+
+function useGoKeys(onHelp) {
+  useEffect(() => {
+    let armed = 0; // timestamp of the last bare "g"
+    const onKey = (e) => {
+      if (isTyping(e) || document.querySelector('.modal-back')) return;
+      if (e.key === '?') { e.preventDefault(); onHelp(); return; }
+      const k = e.key.toLowerCase();
+      if (armed && Date.now() - armed < 1500 && GO_KEYS[k]) {
+        armed = 0;
+        e.preventDefault();
+        navigate(GO_KEYS[k]);
+      } else armed = k === 'g' ? Date.now() : 0;
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onHelp]);
+}
+
+const SHORTCUTS = [
+  ['Anywhere', [
+    ...Object.entries(GO_KEYS).map(([k, page]) => [['G', k.toUpperCase()], `Go to ${ROUTES[page].title}`]),
+    [['?'], 'Show this list'],
+  ]],
+  ['Reconcile · review queue', [
+    [['J'], 'Next suggestion'], [['K'], 'Previous suggestion'],
+    [['C'], 'Confirm the match'], [['X'], 'Reject the match'],
+  ]],
+];
+
+function ShortcutsHelp({ onClose }) {
+  return (
+    <Modal title="Keyboard shortcuts" sub="Press G, then a letter, to jump between pages." onClose={onClose} width={460}
+      actions={<button className="btn btn-primary" onClick={onClose}>Got it</button>}>
+      {SHORTCUTS.map(([group, rows]) => (
+        <div key={group} className="shortcut-group">
+          <div className="nav-label" style={{ padding: 0 }}>{group}</div>
+          {rows.map(([keys, label]) => (
+            <div key={label} className="shortcut-row">
+              <span>{label}</span>
+              <span className="shortcut-keys">{keys.map((k, i) => <kbd key={i}>{k}</kbd>)}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </Modal>
+  );
+}
+
 function Shell() {
   const route = useHashRoute();
   const toast = useToast();
@@ -55,6 +107,8 @@ function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [matching, setMatching] = useState(false);
 
+  const [helpOpen, setHelpOpen] = useState(false);
+  useGoKeys(useCallback(() => setHelpOpen(true), []));
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   const setAccountId = (id) => {
     setAccountIdState(id);
@@ -162,6 +216,9 @@ function Shell() {
               <button className="btn btn-primary" onClick={runMatcher} disabled={matching}>
                 {matching ? <Loader2 size={16} className="spin" /> : <Wand2 size={16} />} Auto-match
               </button>
+              <button className="btn btn-icon hide-sm" onClick={() => setHelpOpen(true)} aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
+                <Keyboard size={17} />
+              </button>
               <button className="btn btn-icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme" title="Toggle theme">
                 {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </button>
@@ -174,6 +231,7 @@ function Shell() {
           </main>
         </div>
       </div>
+      {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
     </AppContext.Provider>
   );
 }
