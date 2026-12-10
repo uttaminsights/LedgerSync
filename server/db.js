@@ -80,6 +80,13 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 `);
 
+// Per-account matching rules (added later, so older databases get the columns on start-up).
+// NULL means "use the global setting".
+const accountCols = new Set(db.prepare('PRAGMA table_info(accounts)').all().map((c) => c.name));
+for (const [col, type] of [['date_window', 'INTEGER'], ['amount_tolerance', 'REAL'], ['auto_threshold', 'REAL']]) {
+  if (!accountCols.has(col)) db.exec(`ALTER TABLE accounts ADD COLUMN ${col} ${type}`);
+}
+
 /** Run fn inside a transaction; rolls back on throw. Nested calls join the outer transaction. */
 let txDepth = 0;
 export function tx(fn) {

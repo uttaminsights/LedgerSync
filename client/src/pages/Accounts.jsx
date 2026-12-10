@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Trash2, Pencil, Upload, GitCompareArrows, CheckCircle2, AlertTriangle, Landmark, ListChecks } from 'lucide-react';
+import { Plus, Trash2, Pencil, Upload, GitCompareArrows, CheckCircle2, AlertTriangle, Landmark, ListChecks, SlidersHorizontal } from 'lucide-react';
 import { api } from '../api.js';
 import { money, pct, timeAgo } from '../format.js';
 import { useApp, useToast, Modal, Empty } from '../components/ui.jsx';
@@ -7,18 +7,37 @@ import { useApp, useToast, Modal, Empty } from '../components/ui.jsx';
 // Account identity colors — the validated categorical slots, so they stay distinct in charts.
 const COLORS = ['#338ced', '#00a888', '#e76624', '#9887ef', '#e24d8b', '#d28e05', '#0aac23', '#eb6263'];
 
+const blank = (v) => (v === null || v === undefined ? '' : v);
+export const hasOwnRules = (a) => [a.date_window, a.amount_tolerance, a.auto_threshold].some((v) => v !== null && v !== undefined);
+
 function AccountForm({ initial, onClose }) {
-  const { refresh } = useApp();
+  const { refresh, settings } = useApp();
   const toast = useToast();
   const [f, setF] = useState(initial
     ? { name: initial.name, institution: initial.institution || '', type: initial.type, color: initial.color, openingBalance: initial.opening_balance / 100 }
     : { name: '', institution: '', type: 'bank', color: COLORS[0], openingBalance: '' });
+  // Matching rules: empty = follow Settings. The threshold is edited as a percentage.
+  const [rules, setRules] = useState({
+    dateWindow: blank(initial?.date_window),
+    amountTolerance: blank(initial?.amount_tolerance),
+    autoThreshold: initial?.auto_threshold == null ? '' : Math.round(initial.auto_threshold * 100),
+  });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const setRule = (k) => (e) => setRules({ ...rules, [k]: e.target.value });
   const save = async () => {
     setBusy(true);
     try {
-      if (initial) await api.updateAccount(initial.id, f); else await api.createAccount(f);
+      const ruleBody = {
+        dateWindow: rules.dateWindow === '' ? null : Number(rules.dateWindow),
+        amountTolerance: rules.amountTolerance === '' ? null : Number(rules.amountTolerance),
+        autoThreshold: rules.autoThreshold === '' ? null : Number(rules.autoThreshold) / 100,
+      };
+      if (initial) await api.updateAccount(initial.id, { ...f, ...ruleBody });
+      else {
+        const created = await api.createAccount(f);
+        if (Object.values(ruleBody).some((v) => v !== null)) await api.updateAccount(created.id, ruleBody);
+      }
       toast(initial ? 'Account updated' : 'Account created');
       refresh(); onClose();
     } catch (e) { toast(e.message, 'bad'); setBusy(false); }
@@ -53,6 +72,24 @@ function AccountForm({ initial, onClose }) {
           <label>Color</label>
           <div className="color-pick">
             {COLORS.map((c) => <button key={c} className={f.color === c ? 'on' : ''} style={{ background: c }} onClick={() => setF({ ...f, color: c })} aria-label={`Color ${c}`} />)}
+          </div>
+        </div>
+      </div>
+      <div className="rules-box">
+        <div className="rules-head"><SlidersHorizontal size={14} />Matching rules for this account</div>
+        <div className="muted" style={{ fontSize: 12.5, marginBottom: 12 }}>Leave a box empty to use the value from Settings. Handy for a payment gateway whose payouts arrive days late or net of fees.</div>
+        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          <div className="field">
+            <label htmlFor="ac-win">Date window (days)</label>
+            <input id="ac-win" className="input" type="number" min="0" max="30" step="1" value={rules.dateWindow} onChange={setRule('dateWindow')} placeholder={`${settings?.dateWindow ?? 4} (Settings)`} />
+          </div>
+          <div className="field">
+            <label htmlFor="ac-tol">Amount tolerance (%)</label>
+            <input id="ac-tol" className="input" type="number" min="0" max="10" step="0.5" value={rules.amountTolerance} onChange={setRule('amountTolerance')} placeholder={`${settings?.amountTolerance ?? 3} (Settings)`} />
+          </div>
+          <div className="field">
+            <label htmlFor="ac-thr">Auto-accept at (%)</label>
+            <input id="ac-thr" className="input" type="number" min="50" max="100" step="1" value={rules.autoThreshold} onChange={setRule('autoThreshold')} placeholder={`${Math.round((settings?.autoThreshold ?? 0.8) * 100)} (Settings)`} />
           </div>
         </div>
       </div>
@@ -110,6 +147,16 @@ export default function Accounts() {
                   {diff === 0
                     ? <span className="pill pill-good"><CheckCircle2 size={12} />In sync</span>
                     : <span className="pill pill-warn"><AlertTriangle size={12} />Off by {money(diff, { sign: true })}</span>}
+                  {hasOwnRules(a) && (
+                    <button className="pill pill-neutral pill-link" onClick={() => setEditing(a)}
+                      title={`Own matching rules: ${[
+                        a.date_window != null && `±${a.date_window} days`,
+                        a.amount_tolerance != null && `±${a.amount_tolerance}% amount`,
+                        a.auto_threshold != null && `auto-accept at ${Math.round(a.auto_threshold * 100)}%`,
+                      ].filter(Boolean).join(', ')}`}>
+                      <SlidersHorizontal size={12} />Own rules
+                    </button>
+                  )}
                   {a.unmatched > 0 && (
                     <button className="pill pill-accent pill-link" onClick={() => open(a, 'transactions', { status: 'unmatched' })}
                       title="Show the bank lines and book entries with no match yet">

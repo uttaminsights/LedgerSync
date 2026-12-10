@@ -174,18 +174,28 @@ export function proposeMatches(bankTxns, ledgerTxns, rejected, opts) {
   });
 }
 
+/**
+ * The rules the matcher uses for one account: the account's own values where it has them,
+ * the global settings otherwise. Amount tolerance is stored as a percentage.
+ */
+export function matchingRules(settings, account = {}) {
+  const pick = (own, global, fallback) => {
+    const v = own ?? global;
+    return v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : fallback;
+  };
+  return {
+    dateWindow: pick(account.date_window, settings.dateWindow, 4),
+    autoThreshold: pick(account.auto_threshold, settings.autoThreshold, 0.8) || 0.8,
+    amountTolerance: pick(account.amount_tolerance, settings.amountTolerance, 3) / 100,
+  };
+}
+
 /** Run the matcher over every unmatched transaction (optionally for one account). */
 export function runMatching(accountId = null, { quiet = false } = {}) {
   const settings = getSettings();
-  const tolerance = Number(settings.amountTolerance);
-  const opts = {
-    dateWindow: Number(settings.dateWindow) || 4,
-    autoThreshold: Number(settings.autoThreshold) || 0.8,
-    amountTolerance: Number.isFinite(tolerance) ? tolerance / 100 : 0.03, // stored as a percentage
-  };
-  const accountIds = accountId
-    ? [Number(accountId)]
-    : db.prepare('SELECT id FROM accounts').all().map((r) => r.id);
+  const accounts = accountId
+    ? db.prepare('SELECT * FROM accounts WHERE id = ?').all(Number(accountId))
+    : db.prepare('SELECT * FROM accounts').all();
 
   const unmatched = db.prepare(`
     SELECT t.* FROM transactions t
@@ -197,7 +207,9 @@ export function runMatching(accountId = null, { quiet = false } = {}) {
 
   let auto = 0, suggested = 0;
   tx(() => {
-    for (const id of accountIds) {
+    for (const account of accounts) {
+      const id = account.id;
+      const opts = matchingRules(settings, account);
       const bank = unmatched.all(id, 'bank');
       const ledger = unmatched.all(id, 'ledger');
       if (!bank.length || !ledger.length) continue;

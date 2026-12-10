@@ -67,6 +67,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
 - **Transactions** — searchable, sortable, filterable table of everything, plus manual entries. The download
   button exports exactly the rows you're looking at (all pages, same filters and sort) as CSV.
 - **Accounts & settings** — per-account balances and progress, date tolerance, amount tolerance (0–10%, default 3%) and auto-accept threshold, currency.
+  Any account can override the three matching rules (e.g. a wider date window for a payment gateway whose payouts land
+  late); blank means "use Settings", and the card shows an *Own rules* tag.
 - **Export** — download a reconciliation report CSV (dashboard → download icon), or print the dashboard as a
   one-page-per-section report (dashboard → Print, or Ctrl+P). It always prints in the light theme.
 - **Keyboard shortcuts** — <kbd>G</kbd> then <kbd>D</kbd>/<kbd>R</kbd>/<kbd>T</kbd>/<kbd>I</kbd>/<kbd>A</kbd>/<kbd>S</kbd> jumps to
