@@ -5,10 +5,33 @@ import {
   Landmark, BookOpen, Scale, CheckCircle2, AlertTriangle, CircleDashed, ArrowRight, Upload, Sparkles, Hand,
   GitCompareArrows, Trash2, XCircle, Link2Off, PlusCircle, Download, Printer, CalendarDays, TrendingUp, TrendingDown, Minus,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { api } from '../api.js';
 import { money, moneyShort, shortDate, longDate, pct, timeAgo, plural } from '../format.js';
 import { useApp, useLoad, CountUp, Ring, SourceTag, Amount, AccountChip, Empty, Skeleton } from '../components/ui.jsx';
+
+// Charts measure their box on screen and don't re-measure in time for printing, so while the page
+// prints the wide charts are drawn at a fixed width that fits an A4 page (186 mm of content, less card padding).
+const PRINT_CHART_WIDTH = 640;
+function usePrinting() {
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('print');
+    const set = (v) => () => flushSync(() => setPrinting(v));
+    const onMq = (e) => flushSync(() => setPrinting(e.matches));
+    const on = set(true), off = set(false);
+    window.addEventListener('beforeprint', on);
+    window.addEventListener('afterprint', off);
+    mq.addEventListener('change', onMq);
+    return () => {
+      window.removeEventListener('beforeprint', on);
+      window.removeEventListener('afterprint', off);
+      mq.removeEventListener('change', onMq);
+    };
+  }, []);
+  return printing;
+}
 
 function Tip({ active, payload, label, rows }) {
   if (!active || !payload?.length) return null;
@@ -144,6 +167,7 @@ function PeriodPicker({ days, onChange }) {
 }
 
 export default function Dashboard() {
+  const chartWidth = usePrinting() ? PRINT_CHART_WIDTH : '100%';
   const { accountId, accounts, navigate } = useApp();
   const [days, setDays] = usePeriod();
   const accountName = accounts.find((a) => String(a.id) === String(accountId))?.name ?? 'All accounts';
@@ -234,7 +258,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div style={{ height: 290 }}>
-            <ResponsiveContainer>
+            <ResponsiveContainer width={chartWidth}>
               <AreaChart data={trend} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gBank" x1="0" y1="0" x2="0" y2="1">
@@ -325,7 +349,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div style={{ height: 250 }}>
-            <ResponsiveContainer>
+            <ResponsiveContainer width={chartWidth}>
               <BarChart data={flow} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barGap={2} barCategoryGap="22%">
                 <CartesianGrid vertical={false} stroke="var(--grid)" />
                 <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--axis)' }} interval={1} tickMargin={8} />

@@ -70,7 +70,8 @@ Requires Node 22.13+ (uses the built-in `node:sqlite` — no native modules to c
   Any account can override the three matching rules (e.g. a wider date window for a payment gateway whose payouts land
   late); blank means "use Settings", and the card shows an *Own rules* tag.
 - **Export** — download a reconciliation report CSV (dashboard → download icon), or print the dashboard as a
-  one-page-per-section report (dashboard → Print, or Ctrl+P). It always prints in the light theme.
+  one-page-per-section report (dashboard → Print, or Ctrl+P). It always prints in the light theme, with the charts
+  redrawn to fit an A4 page.
 - **Keyboard shortcuts** — <kbd>G</kbd> then <kbd>D</kbd>/<kbd>R</kbd>/<kbd>T</kbd>/<kbd>I</kbd>/<kbd>A</kbd>/<kbd>S</kbd> jumps to
   Dashboard, Reconcile, Transactions, Import, Accounts or Settings; <kbd>?</kbd> (or the keyboard icon) lists every shortcut.
 - Dark & light themes, responsive down to phone width.
