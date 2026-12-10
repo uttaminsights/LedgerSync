@@ -1,7 +1,8 @@
 {
   "name": "ledgersync",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Reconcile your bank statements with your books — automatically.",
   "type": "module",
   "scripts": {

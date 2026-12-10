@@ -216,7 +216,7 @@ export default function Dashboard() {
       </div>
 
       <div className="dash-toolbar no-print">
-        <span className="faint">Balance and spend cover the {periodText}</span>
+        <span className="faint hide-sm">Balance and spend cover the {periodText}</span>
         <PeriodPicker days={s.period.days} onChange={setDays} />
         <button type="button" className="btn btn-sm" onClick={() => window.print()} title="Print this dashboard or save it as a PDF">
           <Printer size={15} />Print
